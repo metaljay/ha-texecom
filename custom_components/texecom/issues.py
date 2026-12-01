@@ -14,7 +14,16 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_time_interval
 
-from .const import CLOCK_DRIFT_LIMIT, CONF_SERIAL_DEVICE, DOMAIN, HELP_OFFLINE, SHARE_DATA_URL
+from .const import (
+    CLOCK_DRIFT_LIMIT,
+    CONF_PROTOCOL,
+    CONF_SERIAL_DEVICE,
+    DOMAIN,
+    HELP_OFFLINE,
+    HELP_SMARTCOM_V5,
+    PROTOCOL_CONNECT,
+    SHARE_DATA_URL,
+)
 from .panel import TexecomPanel
 
 OFFLINE_ISSUE_AFTER = 15 * 60  # seconds without a connection before Repairs says so
@@ -70,8 +79,9 @@ def clear_clock_issue(hass: HomeAssistant, entry: ConfigEntry) -> None:
 # full error is in the log and the diagnostics). First match wins.
 PLAIN_REASONS = (
     ("UDL code", None),  # already plain
-    ("Connect call failed", "something at that address turned the connection away"),
+    ("connection refused", "something at that address turned the connection away"),  # connect/client.py's words
     ("refused", "something at that address turned the connection away"),
+    ("Connect call failed", "nothing answers at that address"),  # Python's words for any other failure
     ("()", "nothing answers at that address"),  # timed out
     ("timed out", "nothing answers at that address"),
     ("No route to host", "nothing answers at that address"),
@@ -92,9 +102,21 @@ def plain_reason(error: str | None) -> str:
     return error
 
 
+def offline_notice(protocol: str | None, error: str | None) -> tuple[str, str]:
+    """The unreachable notice's text and link (translation key, help URL). A
+    Texecom Connect panel that refuses every connection is most likely a
+    SmartCom on firmware V5 or in Monitor Mode, which shuts out connections
+    from the home network (#61): that notice says so and links the way round
+    it. A Crestron adapter refusing isn't, so it gets the usual notice."""
+    if protocol == PROTOCOL_CONNECT and error and "connection refused" in error:
+        return "panel_offline_refused", HELP_SMARTCOM_V5
+    return "panel_offline", HELP_OFFLINE
+
+
 def watch_connection(hass: HomeAssistant, entry: ConfigEntry, panel: TexecomPanel):
     """Raises a Repairs notice when the panel has been unreachable for a while
-    (e.g. the SmartCom's address changed), and clears it once connected."""
+    (e.g. the SmartCom's address changed, or it refuses every connection),
+    and clears it once connected."""
     issue_id = f"panel_offline_{entry.entry_id}"
     address = entry.data.get(CONF_SERIAL_DEVICE) or f"{entry.data.get(CONF_HOST)}:{entry.data.get(CONF_PORT)}"
 
@@ -107,19 +129,21 @@ def watch_connection(hass: HomeAssistant, entry: ConfigEntry, panel: TexecomPane
         minutes = (time.monotonic() - since) / 60
         if minutes * 60 < OFFLINE_ISSUE_AFTER:
             return
-        ir.async_create_issue(
+        error = getattr(panel, "last_error", None)
+        translation_key, help_url = offline_notice(entry.data.get(CONF_PROTOCOL), error)
+        ir.async_create_issue(  # the same id either way, so one notice changes its text
             hass,
             DOMAIN,
             issue_id,
             is_fixable=False,
             severity=ir.IssueSeverity.ERROR,
-            translation_key="panel_offline",
+            translation_key=translation_key,
             translation_placeholders={
                 "name": entry.title,
                 "address": address,
                 "minutes": str(round(minutes)),
-                "error": plain_reason(getattr(panel, "last_error", None)),
-                "help": HELP_OFFLINE,
+                "error": plain_reason(error),
+                "help": help_url,
             },
         )
 

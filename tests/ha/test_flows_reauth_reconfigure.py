@@ -78,7 +78,7 @@ async def test_reconfigure_failure_keeps_the_old_connection(hass, fake):
         result["flow_id"], {"host": "127.0.0.1", "port": free_port(), "udl": UDL}
     )
     result = await after_progress(hass, result)
-    assert result["step_id"] == "reconfigure_connect" and result["errors"] == {"base": "cannot_connect"}
+    assert result["step_id"] == "reconfigure_connect" and result["errors"] == {"base": "connection_refused"}
     assert entry.state is config_entries.ConfigEntryState.LOADED
     await wait_for(lambda: entry.runtime_data.connected)
     assert await hass.config_entries.async_unload(entry.entry_id)

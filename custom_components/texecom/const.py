@@ -76,4 +76,5 @@ HELP_OPTIONS = DOCS_URL + "using.md#options"
 HELP_CODES = DOCS_URL + "using.md#codes"
 HELP_DASHBOARD = DOCS_URL + "using.md#build-the-dashboard-yourself"
 HELP_OFFLINE = DOCS_URL + "troubleshooting.md#the-panel-is-unreachable"
+HELP_SMARTCOM_V5 = DOCS_URL + "troubleshooting.md#smartcom-firmware-v5"  # also Monitor Mode (#61)
 SHARE_DATA_URL = "https://github.com/metaljay/ha-texecom/issues/new?template=3-data.yml"

@@ -61,12 +61,27 @@ async def test_connect_wrong_udl(hass, fake, no_setup):
     assert result["data_schema"]({})["port"] == fake.port
 
 
-async def test_connect_unreachable(hass, socket_enabled, no_setup):
+async def test_connect_refused(hass, socket_enabled, no_setup):
+    """Nothing accepts connections on that port: a SmartCom on firmware V5 or
+    in Monitor Mode does this (#61), so the error says more than "couldn't connect"."""
     result = await start(hass, "connect")
     result = await hass.config_entries.flow.async_configure(
         result["flow_id"], {"host": "127.0.0.1", "port": free_port(), "udl": UDL}
     )
     result = await after_progress(hass, result)
+    assert result["errors"] == {"base": "connection_refused"}
+
+
+async def test_connect_unreachable(hass, socket_enabled, no_setup):
+    """Nothing answers at all (here, a timeout): the usual "couldn't connect"."""
+    from unittest.mock import patch
+
+    result = await start(hass, "connect")
+    with patch("asyncio.open_connection", side_effect=TimeoutError):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"host": "192.168.1.5", "port": 10001, "udl": UDL}
+        )
+        result = await after_progress(hass, result)
     assert result["errors"] == {"base": "cannot_connect"}
 
 

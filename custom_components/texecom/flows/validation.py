@@ -25,7 +25,7 @@ from homeassistant.helpers.selector import (
 )
 from serial_asyncio_fast import open_serial_connection
 
-from ..connect.client import ConnectError, LoginRejected
+from ..connect.client import ConnectError, LoginRejected, Unreachable
 from ..connect.discovery import probe
 from ..const import (
     CONF_CREATE_DASHBOARD,
@@ -72,6 +72,12 @@ async def validate_connect(host: str, port: int, udl: str) -> tuple[dict[str, An
         info, zones, areas = await asyncio.wait_for(probe(host, port, udl), 180)
     except LoginRejected:
         return None, "invalid_auth"
+    except Unreachable as err:
+        _LOGGER.debug("Connect probe failed: %s", err)
+        # Refused outright, unlike a timeout: a SmartCom on firmware V5 or in
+        # Monitor Mode does this (#61), so the screen says more than "couldn't connect".
+        refused = isinstance(err.__cause__, ConnectionRefusedError)
+        return None, "connection_refused" if refused else "cannot_connect"
     except (ConnectError, TimeoutError, OSError, ValueError) as err:  # ValueError: an address typo
         _LOGGER.debug("Connect probe failed: %s", err)
         return None, "cannot_connect"
