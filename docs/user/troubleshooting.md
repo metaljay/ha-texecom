@@ -6,7 +6,7 @@
 
 | What you see | Try |
 |---|---|
-| **"Couldn't connect"** | Check the IP address, and that the port is **10001**. If the Texecom app, Homebridge or texecom2mqtt was connected a moment ago, wait a minute and try again: the SmartCom only lets one thing in at a time, and waits a while after the last one leaves |
+| **"Couldn't connect"** | Check the IP address, and that the port is **10001**. If the Texecom app, Homebridge or texecom2mqtt was connected a moment ago, wait a minute and try again: the SmartCom only lets one thing in at a time, and waits a while after the last one leaves. If it never connects and your SmartCom is on firmware **V5**, see [SmartCom firmware V5](#smartcom-firmware-v5) |
 | **"The panel refused the UDL code"** | The UDL code is the panel's remote-access code, not your keypad code. Try **1234** (Texecom's default); if that fails, ask your installer. If the keypad shows **UDL Lockout**, the panel is turning every code away after too many wrong ones (from any app, Wintex or an old saved code), the right one too: don't change the code. Find what's sending the wrong one; powering the panel off and on cleared it for one user |
 | **"The UDL code is up to 16 letters, digits or symbols"** | Type it exactly as it was set on the panel, in capitals or small letters as it was set, with no accented letters. A code with `/` or `\` in it can't be used: change it on the panel (in Wintex) |
 | **"Connected, but the panel reported no zones in use"** | Your installer may not have set the zones up yet, or this isn't the panel you expected |
@@ -54,6 +54,18 @@ Check:
 1. The SmartCom has power and its network light is on.
 2. Its address hasn't changed (look in your router). If it has, use **Reconfigure** (above).
 3. Nothing else is connected to it: the Texecom app, Homebridge, texecom2mqtt, or a second Home Assistant.
+4. It hasn't updated to firmware V5: see below.
+
+### SmartCom firmware V5
+
+After a SmartCom 4G updated to firmware **V5.05.27** (an Elite 48, November 2026), it turned away every connection from the home network on port 10001, so Home Assistant lost the panel. It still answered pings, and Wintex still worked through Texecom Cloud. Texecom support said this is on purpose in SmartCom V5 firmware: local connections are switched off so they can't get in the way of alarm reporting. Turning off its *Monitor Mode* didn't bring them back, and the panel then showed a COM2 fault and an ATS (alarm path) fault ([#61](https://github.com/metaljay/ha-texecom/issues/61)).
+
+Home Assistant can't get around this. Instead, connect it through another of the panel's COM ports:
+
+- **A ComIP** on a spare COM port (Texecom's own suggestion): set it up here as **Texecom Connect** with the ComIP's address. Everything works as with a SmartCom, and the SmartCom keeps the app and alarm reporting.
+- **[Crestron](crestron.md)**: a spare COM port set to *Crestron System*, through a serial-to-network adapter. Fewer extras.
+
+If your SmartCom is on V5 and Home Assistant still connects, please say so on [#61](https://github.com/metaljay/ha-texecom/issues/61), with the firmware version.
 
 **Crestron:** the notice also comes when the adapter is reachable but the panel says nothing (*the connection opens, but the panel isn't answering*): check the panel has power, the cable between the adapter and the panel, the adapter's serial speed, and that the COM port is still set to *Crestron System*.
 

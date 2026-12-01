@@ -16,6 +16,8 @@ You need:
 
 > ℹ️ **The SmartCom talks to one thing at a time.** While Home Assistant is connected, the Texecom app can't connect. Your alarm works exactly as before, and the app's alarm notifications still reach your phone. If **Homebridge** or **texecom2mqtt** use your SmartCom, turn them off first.
 
+> ⚠️ **SmartCom firmware V5 shuts Home Assistant out.** After a SmartCom 4G updated to firmware **V5.05.27**, it stopped accepting connections from the home network (port 10001 refused), and Texecom says this is on purpose in its V5 firmware ([#61](https://github.com/metaljay/ha-texecom/issues/61)). Turning off its *Monitor Mode* doesn't bring it back, and causes COM2 and alarm-path faults. If your SmartCom is on V5, use a **ComIP** on a spare COM port (Texecom's own suggestion) or [Crestron](crestron.md) instead.
+
 Using a COM port set to *Crestron System* instead of a SmartCom? See [Crestron](crestron.md).
 
 ## 1. Find your SmartCom's address
