@@ -1,8 +1,8 @@
 # Using a COM port set to Crestron
 
-Most people should use **Texecom Connect** with a SmartCom or ComIP ([Setting it up](setup.md)). Crestron is the other way in: one of the panel's COM ports set to **Crestron System**, reached through a serial-to-network adapter (or a SmartCom/ComIP switched to Crestron), or a USB-serial cable on the Home Assistant machine.
+Most people should use **Texecom Connect** with a SmartCom or ComIP ([Setting it up](setup.md)). Crestron is the other way in: one of the panel's COM ports set to **Crestron System**, reached through a serial-to-network adapter ([build your own](#build-your-own-adapter), or a ComIP switched to Crestron), or a USB-serial cable on the Home Assistant machine.
 
-It's useful for keeping the Texecom app on its SmartCom while Home Assistant uses a spare COM port.
+It's useful for keeping the Texecom app on its SmartCom while Home Assistant uses a spare COM port, including a SmartCom that [turns Home Assistant away](troubleshooting.md#smartcom-firmware-v5) (firmware V5 or Monitor Mode): Crestron on COM3 has been shown working alongside one.
 
 ## How it differs from Texecom Connect
 
@@ -26,6 +26,17 @@ At the keypad: engineer code → *UDL/Digi Options* → 8 *Com Port Setup* → c
 - **Serial cable**: the device path (a `/dev/serial/by-id/…` path survives restarts; an adapter on the network goes under **Over the network** instead), the speed set for the COM port (often 19200), the UDL code (optional), and the zone and area counts.
 
 Then choose your arm modes, as for Texecom Connect.
+
+## Build your own adapter
+
+A small Wi-Fi board on the COM port does the same job as a shop-bought serial-to-network adapter, for a few pounds. Two have been shown working with Crestron: a **Wemos D1 mini** (ESP8266) running ESP Easy's *Serial Server* or ESP-Link (the maintainer's Elite 24 used one), and a **Raspberry Pi Zero 2 W** running `ser2net`. It needs some soldering, and the panel's lid open, so ask your installer if you're not sure.
+
+- **Logic levels:** the panel's COM port uses **5 V** logic; these boards use 3.3 V. Put a level converter between them: the board's 3.3 V output is too weak for the panel. Some 4-channel converter boards haven't worked where an 8-channel one did.
+- **Wiring:** the panel's TX goes to the board's RX, and its RX to the board's TX. Connect through a Texecom ComPort+ (JAL-0001) adapter, or check the pinout for your panel in Texecom's installation manual.
+- **Power:** from the panel's 12 V auxiliary supply through a 12 V-to-5 V buck converter. A Pi Zero 2 W drew about 0.375 A; the auxiliary supply gives about 1 A in all, shared with the detectors.
+- **Clone Wemos D1 boards:** the USB chip loads the RX pin. Either remove the resistor in series with RX (after flashing the board), which is the easier fix, or move the serial port to GPIO13 and GPIO15; but then the board won't start while the panel holds GPIO15 high, so unplug that wire briefly whenever it powers up.
+- **Serial settings:** **19200** baud, 8 data bits, no parity, 1 stop bit (2 also worked; even parity didn't). Set the same speed for the COM port on the panel.
+- **The network side:** a TCP port that passes bytes straight through. With `ser2net`, for example: `accepter tcp,10001` with `connector serialdev,/dev/serial0,19200n81`. Then add it in Home Assistant **over the network**, with the board's address and that port.
 
 ## Options
 

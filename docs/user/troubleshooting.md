@@ -6,7 +6,8 @@
 
 | What you see | Try |
 |---|---|
-| **"Couldn't connect"** | Check the IP address, and that the port is **10001**. If the Texecom app, Homebridge or texecom2mqtt was connected a moment ago, wait a minute and try again: the SmartCom only lets one thing in at a time, and waits a while after the last one leaves. If it never connects and your SmartCom is on firmware **V5**, see [SmartCom firmware V5](#smartcom-firmware-v5) |
+| **"Couldn't connect"** | Check the IP address, and that the port is **10001**. If the Texecom app, Homebridge or texecom2mqtt was connected a moment ago, wait a minute and try again: the SmartCom only lets one thing in at a time, and waits a while after the last one leaves. If it never connects and your SmartCom is on firmware **V5** or in **Monitor Mode**, see [A SmartCom that turns Home Assistant away](#smartcom-firmware-v5) |
+| **"Something at that address turned the connection away"** | The SmartCom (or ComIP) is on the network but refused the connection. Check the port (**10001**), and that Homebridge or texecom2mqtt isn't connected. If it never connects, see [A SmartCom that turns Home Assistant away](#smartcom-firmware-v5) |
 | **"The panel refused the UDL code"** | The UDL code is the panel's remote-access code, not your keypad code. Try **1234** (Texecom's default); if that fails, ask your installer. If the keypad shows **UDL Lockout**, the panel is turning every code away after too many wrong ones (from any app, Wintex or an old saved code), the right one too: don't change the code. Find what's sending the wrong one; powering the panel off and on cleared it for one user |
 | **"The UDL code is up to 16 letters, digits or symbols"** | Type it exactly as it was set on the panel, in capitals or small letters as it was set, with no accented letters. A code with `/` or `\` in it can't be used: change it on the panel (in Wintex) |
 | **"Connected, but the panel reported no zones in use"** | Your installer may not have set the zones up yet, or this isn't the panel you expected |
@@ -54,18 +55,23 @@ Check:
 1. The SmartCom has power and its network light is on.
 2. Its address hasn't changed (look in your router). If it has, use **Reconfigure** (above).
 3. Nothing else is connected to it: the Texecom app, Homebridge, texecom2mqtt, or a second Home Assistant.
-4. It hasn't updated to firmware V5: see below.
+4. If the notice says the panel is **turning Home Assistant away**, it's on the network but refusing every connection: see below.
 
-### SmartCom firmware V5
+<a id="smartcom-firmware-v5"></a>
 
-After a SmartCom 4G updated to firmware **V5.05.27** (an Elite 48, November 2026), it turned away every connection from the home network on port 10001, so Home Assistant lost the panel. It still answered pings, and Wintex still worked through Texecom Cloud. Texecom support said this is on purpose in SmartCom V5 firmware: local connections are switched off so they can't get in the way of alarm reporting. Turning off its *Monitor Mode* didn't bring them back, and the panel then showed a COM2 fault and an ATS (alarm path) fault ([#61](https://github.com/metaljay/ha-texecom/issues/61)).
+### A SmartCom that turns Home Assistant away (firmware V5 or Monitor Mode)
 
-Home Assistant can't get around this. Instead, connect it through another of the panel's COM ports:
+A SmartCom in **Monitor Mode** doesn't accept connections from the home network: only Texecom Cloud (the app, and Wintex through the cloud) can reach the panel through it. Texecom says this is on purpose, so local connections can't get in the way of alarm reporting. **SmartCom firmware V5** works this way: after a SmartCom 4G updated to V5.05.27 (an Elite 48, November 2026), it refused every connection on port 10001 and Home Assistant lost the panel, though it still answered pings ([#61](https://github.com/metaljay/ha-texecom/issues/61)). It isn't only V5: a SmartCom 4G in Monitor Mode couldn't be reached from the home network back in 2024, and a SmartCom on V4.02.06, registered with Texecom Cloud, refused in the same way ([texecom2mqtt-hassio#130](https://github.com/dchesterton/texecom2mqtt-hassio/issues/130)).
 
-- **A ComIP** on a spare COM port (Texecom's own suggestion): set it up here as **Texecom Connect** with the ComIP's address. Everything works as with a SmartCom, and the SmartCom keeps the app and alarm reporting.
-- **[Crestron](crestron.md)**: a spare COM port set to *Crestron System*, through a serial-to-network adapter. Fewer extras.
+Home Assistant shows this as **"… is turning Home Assistant away"** in **Settings → Repairs**, or **"Something at that address turned the connection away"** when adding the panel.
 
-If your SmartCom is on V5 and Home Assistant still connects, please say so on [#61](https://github.com/metaljay/ha-texecom/issues/61), with the firmware version.
+Home Assistant can't get round it, and it can't use Texecom Cloud (Texecom has no public way in for other software). Turning Monitor Mode off isn't the answer either: on #61 it didn't bring local connections back, and the panel showed a COM2 fault and an alarm-path (ATS) fault. Leave the SmartCom as it is, for the app and alarm reporting, and connect Home Assistant through **another of the panel's COM ports**:
+
+- **A ComIP** on a spare COM port (Texecom's own suggestion; Monitor Mode still lets COM3 be set to *ComIP*): set it up here as **Texecom Connect** with the ComIP's address. Everything works as with a SmartCom.
+- **[Crestron](crestron.md)**: a spare COM port set to *Crestron System*, through a serial-to-network adapter, which you can [build yourself](crestron.md#build-your-own-adapter) for a few pounds. This has been shown working on COM3 alongside a SmartCom in Monitor Mode. Fewer extras than Texecom Connect.
+- **Texecom Connect through a home-made adapter**: one tester runs an ESP32 as a home-made ComIP on an Elite 64 ([#36](https://github.com/metaljay/ha-texecom/issues/36)), though not alongside a SmartCom in Monitor Mode. Step-by-step instructions will follow once the panel setting it needs is confirmed.
+
+If your SmartCom is on V5 or in Monitor Mode and Home Assistant still connects, please say so on [#61](https://github.com/metaljay/ha-texecom/issues/61), with the firmware version.
 
 **Crestron:** the notice also comes when the adapter is reachable but the panel says nothing (*the connection opens, but the panel isn't answering*): check the panel has power, the cable between the adapter and the panel, the adapter's serial speed, and that the COM port is still set to *Crestron System*.
 
