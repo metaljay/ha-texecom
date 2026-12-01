@@ -5,8 +5,8 @@ Setting up and unloading a config entry. The panel driver is built in
 factory.py; the notices it raises are in notifications.py and issues.py.
 Changing an option the driver uses reloads the entry; the others apply at
 once. The names for keypad users are filled in from the panel when it first
-connects (users.py). Where the panel's event log was read up to is kept
-across reloads and restarts (log_position.py). Entries made before 0.2.11 get its defaults once
+connects (users.py). Where a Crestron panel's event log was read up to is
+kept across reloads and restarts (log_position.py). Entries made before 0.2.11 get its defaults once
 (async_migrate_entry). A zone or area the panel no longer has can have its
 device deleted."""
 
@@ -21,7 +21,15 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 
-from .const import CONF_CREATE_DASHBOARD, CONF_PROTOCOL, CONF_TIME_SYNC, DOMAIN, DRIVER_OPTIONS, PROTOCOL_CONNECT
+from .const import (
+    CONF_CREATE_DASHBOARD,
+    CONF_PROTOCOL,
+    CONF_TIME_SYNC,
+    DOMAIN,
+    DRIVER_OPTIONS,
+    PROTOCOL_CONNECT,
+    PROTOCOL_CRESTRON,
+)
 from .dashboard import async_create_dashboard, async_remove_dashboard, async_update_alarm_buttons
 from .entity import panel_device_info
 from .factory import create_panel
@@ -71,8 +79,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: TexecomConfigEntry) -> b
     entry.async_on_unload(dismiss_when_armed(hass, entry, panel))
     entry.async_on_unload(watch_conditions(hass, entry, panel))
     entry.async_on_unload(fill_in_names_once(hass, entry, panel))
-    await resume_log_position(hass, entry, panel)
-    entry.async_on_unload(keep_log_position(hass, entry, panel))
+    if entry.data[CONF_PROTOCOL] == PROTOCOL_CRESTRON:
+        # Crestron only for now: Connect's log pointer moves only at a login,
+        # so a saved one would make its first catch-up after a restart replay
+        # tampers and faults that already came live.
+        await resume_log_position(hass, entry, panel)
+        entry.async_on_unload(keep_log_position(hass, entry, panel))
     if entry.data.get(CONF_CREATE_DASHBOARD):
         # Asked for at the end of setup; done once the entities exist.
         with contextlib.suppress(HomeAssistantError):

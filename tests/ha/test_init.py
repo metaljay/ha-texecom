@@ -186,6 +186,25 @@ async def test_the_event_log_carries_on_from_where_it_was_left_after_a_reload(ha
     assert hass_storage[f"texecom.{entry.entry_id}.log_position"]["data"] == {"pointer": 41}
 
 
+async def test_a_connect_panel_does_not_carry_its_log_position_across_a_reload(hass, fake, hass_storage):
+    """Connect's log pointer only moves at a login, so a resumed one would make
+    the first catch-up after a restart replay tampers and faults that already
+    came live: the position is kept for Crestron only."""
+    entry = await setup_connect(hass, fake)
+    entry.runtime_data.resume_log_from(41)
+    entry.runtime_data.notify()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=30))
+    await hass.async_block_till_done()
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert entry.runtime_data.log_pointer != 41
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=60))
+    await hass.async_block_till_done()
+    assert f"texecom.{entry.entry_id}.log_position" not in hass_storage
+
+
 async def test_deleting_the_panel_deletes_its_log_position(hass, port, hass_storage):
     _fake, number = port
     entry = await setup_crestron(hass, number)

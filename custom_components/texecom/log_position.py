@@ -7,7 +7,12 @@ Elite 168 (3 Nov 2026), a receiver dropping out and the tamper alarm it caused
 were logged while the readings were held up, and a reload three hours later
 skipped them. With it, the driver carries on from where it was (up to its
 catch-up limit). Kept in Home Assistant's storage, one small file per panel,
-not in the config entry: it changes with every reading."""
+not in the config entry: it changes with every reading.
+
+Crestron only for now (__init__.py). Texecom Connect's pointer moves only at a
+login, not as live entries arrive, so resuming it would make the first
+catch-up after a restart re-read entries that already came live and fire their
+tamper and fault events again."""
 
 from __future__ import annotations
 
