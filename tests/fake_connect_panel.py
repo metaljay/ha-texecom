@@ -126,6 +126,9 @@ class FakeConnectPanel:
         self.on_battery = False
         self.connections = 0  # TCP connections accepted (a SmartCom counts these, logged in or not)
         self.power_override: bytes | None = None  # raw GET_SYSTEM_POWER reply
+        # A real panel logs AC Fail again 5 min 1 s after the first (8 Oct and 2 Nov 2026): once.
+        self.ac_fail_repeat = 301.0  # seconds; 0: never
+        self._ac_fail_timer: asyncio.TimerHandle | None = None
         self.clock_raw: bytes | None = None  # raw GET_DATE_TIME reply (e.g. an impossible date)
         self.system_flags = bytes(8)  # GET_SYSTEM_FLAGS reply (its meaning isn't mapped yet)
         self.ready: bool | None = None  # area flag 16; None: ready while disarmed with no zone open
@@ -152,6 +155,12 @@ class FakeConnectPanel:
         # The codes are fakes, used to check that Home Assistant never keeps or logs one.
         self.users: dict[int, tuple[str, str]] = dict(FAKE_USERS)
         self.recorded: list[dict] = []  # messages from a diagnostics file, for replay()
+        # What the real panel answered to readings while it was recorded (a diagnostics file's
+        # "recent_reads": {"at", "read": "area_flags", "area", "flags"} or {"at", "read": "power",
+        # "raw"}); replay() makes the panel answer the same from each time on.
+        self.recorded_reads: list[dict] = []
+        self.flags_override: dict[int, set[int]] = {}  # area -> flag numbers, in place of the model
+        self._replayed_to: datetime | None = None
         # The stored event log: a ring (500 entries on an Elite 24) that send_log writes to whether
         # or not anyone is connected, read with GET_LOG_POINTER and GET_LOG_EVENTS. stored_log
         # False: a panel that refuses both.
@@ -177,20 +186,41 @@ class FakeConnectPanel:
             fake.area_states[a["number"]] = AREA_STATE_INDEX.get(a["state"], 0)
             fake.part_arms[a["number"]] = a.get("part_arm")
         fake.recorded = panel.get("recent_messages", [])
+        fake.recorded_reads = panel.get("recent_reads", [])
         return fake
 
     async def replay(self, messages: list[dict] | None = None, speed: float = 1, longest: float = 5) -> int:
         """Sends recorded messages (a diagnostics file's "recent_messages")
         again, with their original gaps divided by speed (0: all at once) and
         no gap longer than longest seconds. Returns how many were sent."""
-        messages = self.recorded if messages is None else messages
+        if messages is None:
+            messages, self._replayed_to = self.recorded, None
+        # The panel's answers to readings join the messages on one timeline: from its time on,
+        # each reading is answered as the real panel answered it. A reading belongs to the
+        # first replay that reaches its time.
+        timeline = [(datetime.fromisoformat(m["at"]), 1, m) for m in messages]
+        if timeline:
+            # Up to the last message's time, or to the end when this replay reaches the recording's last.
+            last = datetime.max if self.recorded and messages[-1] is self.recorded[-1] else max(t[0] for t in timeline)
+            timeline += [
+                (at, 0, r)
+                for r in self.recorded_reads
+                if (at := datetime.fromisoformat(r["at"])) <= last
+                and (self._replayed_to is None or at > self._replayed_to)
+            ]
+            self._replayed_to = last
         previous = None
-        for m in messages:
-            at = datetime.fromisoformat(m["at"])
+        for at, is_message, item in sorted(timeline, key=lambda t: t[:2]):
             if speed and previous:
                 await asyncio.sleep(min((at - previous).total_seconds() / speed, longest))
             previous = at
-            body = bytes.fromhex(m["raw"])
+            if not is_message:
+                if item["read"] == "area_flags":
+                    self.flags_override[item["area"]] = set(item["flags"])
+                elif item["read"] == "power":
+                    self.power_override = bytes.fromhex(item["raw"])
+                continue
+            body = bytes.fromhex(item["raw"])
             if len(body) >= 3 and body[0] == P.MSG_ZONE:
                 self.zone_state[body[1]] = body[2]
             elif len(body) >= 3 and body[0] == P.MSG_AREA and body[1] in self.area_states:
@@ -204,6 +234,11 @@ class FakeConnectPanel:
         return self.port
 
     async def close(self) -> None:
+        for timer in [self._ac_fail_timer, *self._exit_timers.values()]:
+            if timer:
+                timer.cancel()
+        self._ac_fail_timer = None
+        self._exit_timers.clear()
         for w in list(self.writers):
             w.close()
         if self.server:
@@ -485,6 +520,11 @@ class FakeConnectPanel:
             }.get(s, ())
             for flag in on:
                 flags[flag] |= bit
+            if area in self.flags_override:  # a recorded panel's own answer
+                for flag in range(len(flags)):
+                    flags[flag] &= ~bit
+                for flag in self.flags_override[area]:
+                    flags[flag] |= bit
         return flags
 
 
@@ -494,7 +534,8 @@ COMMANDS = """Commands, one per line:
   area [A] part N                    the area is part armed with part arm N
   area [A] exit full|part N          an exit delay whose flags say it's arming to a full arm or part arm N
   user N                             user N enters a code at a keypad
-  mains off|on                       mains fails (logged at once), or comes back (seen in the power readings)
+  mains off|on                       mains fails (logged at once, and again after ac_fail_repeat, 301 s),
+                                     or comes back (seen in the power readings)
   lid open|closed                    the panel's lid (Panel Box Tamper); while disarmed it sounds the
                                      internal alarm until a code is entered (user N)
   aux open|closed                    a detector's cover (Auxiliary Tamper, the shared circuit), the same
@@ -545,8 +586,17 @@ def run_command(panel: FakeConnectPanel, line: str) -> str:
             case ["mains", "off"]:
                 panel.on_battery = True
                 panel.send_log(47, 9, 0, areas=0)  # AC Fail, as a real panel logs it
+                if panel._ac_fail_timer:
+                    panel._ac_fail_timer.cancel()
+                if panel.ac_fail_repeat:
+                    panel._ac_fail_timer = asyncio.get_running_loop().call_later(
+                        panel.ac_fail_repeat, panel.send_log, 47, 9, 0, 0
+                    )
             case ["mains", "on"]:
                 panel.on_battery = False  # a real panel doesn't log the restore
+                if panel._ac_fail_timer:
+                    panel._ac_fail_timer.cancel()
+                    panel._ac_fail_timer = None
             case [place, "open", *how] if place in TAMPER_LOGS and how in ([], ["unlogged"]):
                 panel.open_tamper(TAMPER_LOGS[place], logged=not how)
             case [place, "closed"] if place in TAMPER_LOGS:

@@ -7,8 +7,8 @@
 | What you see | Try |
 |---|---|
 | **"Couldn't connect"** | Check the IP address, and that the port is **10001**. If the Texecom app, Homebridge or texecom2mqtt was connected a moment ago, wait a minute and try again: the SmartCom only lets one thing in at a time, and waits a while after the last one leaves |
-| **"The panel refused the UDL code"** | The UDL code is the panel's remote-access code, not your keypad code. Try **1234** (Texecom's default); if that fails, ask your installer |
-| **"The UDL code is 4 to 8 digits"** | Digits only, no spaces |
+| **"The panel refused the UDL code"** | The UDL code is the panel's remote-access code, not your keypad code. Try **1234** (Texecom's default); if that fails, ask your installer. If the keypad shows **UDL Lockout**, the panel is turning every code away after too many wrong ones (from any app, Wintex or an old saved code), the right one too: don't change the code. Find what's sending the wrong one; powering the panel off and on cleared it for one user |
+| **"The UDL code is up to 16 letters, digits or symbols"** | Type it exactly as it was set on the panel, in capitals or small letters as it was set, with no accented letters. A code with `/` or `\` in it can't be used: change it on the panel (in Wintex) |
 | **"Connected, but the panel reported no zones in use"** | Your installer may not have set the zones up yet, or this isn't the panel you expected |
 | **"This panel is already set up"** | It's already in **Settings → Devices & services → Texecom** |
 | **"Connecting to your panel…" for a long time** | Up to a minute is normal if something else was connected to the SmartCom just before |
@@ -21,16 +21,16 @@
 | **Panel connection goes off for about 2 minutes after an alarm** | Normal: the SmartCom sends its own report of the alarm, then lets Home Assistant back in. The alarm and the zones keep their last state meanwhile, and Home Assistant reconnects by itself |
 | **The SmartCom's address changed** | **Settings → Devices & services → Texecom → ⋮ → Reconfigure**, and enter the new one (leave the UDL code empty to keep it). Reserve the address in your router so it doesn't happen again |
 | **"Alarm not set" notification** | A zone was still active when the exit time ended (a door open, or someone in view of a sensor), so the panel didn't arm. The notification names the zone. Close it or keep out of view, and arm again |
-| **Home, Night or another button is missing from the alarm** | It's set to *'Not used'*: change it in **Configure → Arm buttons** |
+| **Home, Night or another button is missing from the alarm** | It's set to *Not used*: change it in **Configure → Arm buttons** |
 | **Home or Night is missing in the Home app** | The Home app remembers an alarm's buttons: see [Apple Home](apple-home.md#changed-night-or-home) |
 | **"Home Assistant isn't connected to the panel just now"** when arming | It reconnects by itself: wait for **Panel connection** (on the panel's device) to come back, usually within a minute, and try again |
 | **"The panel refused"** when arming | Look at the keypad, which usually says what needs attention (a fault, a tamper, an open zone) |
 | **"The panel didn't accept the request"** | The message says why. If it keeps happening, [report it](#reporting-a-problem) |
 | **"Alarm panel on battery" notification** | The panel has had no mains power for 2 minutes: check for a power cut, and the panel's fused spur. The alarm still works on its battery for now. The notification goes within half a minute of the mains coming back |
 | **"Alarm tamper" notification** | It says where: *the panel's lid is open*, *a detector's cover is open*, the bell box… Put it right and it goes by itself. *Auxiliary Tamper* means one of the detectors on the shared tamper circuit, so check each one's cover. A zone's name (*Patio Door*, say) means that detector's cover is open or its wiring is damaged. *Internal Alarm* means the panel set off its internal sounders while the alarm was off but didn't report why (a panel has been seen not to report a detector's open cover): the keypad says what it is, and entering a code there silences it and clears the notice |
-| **Keypad users show as *User 3*** | The panel has no name for that user (or Home Assistant couldn't read the names when it first connected). Give them names in **Configure → Names for keypad users**, or tick *Fill in the names stored in the panel* there |
+| **Keypad users show as *User 3*** | The panel has no name for that user (or Home Assistant couldn't read the names when it first connected). Give them names in **Configure → Keypad user names**, or tick *Fill in the names stored in the panel* there |
 | **Ready to arm says *Not ready*** | Its *open zones* (in the sensor's attributes) list what's open: close it, or keep out of the sensor's view. If nothing is listed, look at the keypad |
-| **A zone your installer removed is still listed** | Once Home Assistant has read the zones again (**Configure → Read zones and areas from the panel again**), open the old zone's device and use **⋮ → Delete** |
+| **A zone your installer removed is still listed** | Once Home Assistant has read the zones again (**Configure → Read zones and areas again**), open the old zone's device and use **⋮ → Delete** |
 | **A zone shows the wrong icon or wording** | Open it, then **⚙️ Settings → Show as** |
 | **The alarm takes about a minute to come back after restarting Home Assistant** | Normal: the SmartCom waits a while before it lets a new connection in |
 | **Keypad says "System Alerts!" after an alarm** | The panel wants the alarm acknowledged at the keypad. On some panels this needs the engineer code |
@@ -39,7 +39,7 @@
 
 If the panel loses all power (mains and battery), its clock resets (on one panel, to 31 October 2023). Its event log, and any timed arming your installer set up, use that clock.
 
-With **Keep the panel clock right** on (it is to start with), Home Assistant sets the clock itself, within a minute, when it connects and once a day. With it off, Home Assistant still checks the clock when it connects: if it's more than 5 minutes out, **Settings → Repairs** shows *"Your alarm panel's clock is wrong"*. Click it, then **Submit**: this turns on **Keep the panel clock right**, which sets the clock now and checks it once a day, using Home Assistant's time zone.
+With **Keep the panel clock right** on (you choose it at setup, or later under Options → Panel clock), Home Assistant sets the clock itself, within a minute, when it connects and once a day. With it off, Home Assistant still checks the clock when it connects: if it's more than 5 minutes out, **Settings → Repairs** shows *"Your alarm panel's clock is wrong"*. Click it, then **Submit**: this turns on **Keep the panel clock right**, which sets the clock now and checks it once a day, using Home Assistant's time zone.
 
 ## "Your alarm panel said something new"
 

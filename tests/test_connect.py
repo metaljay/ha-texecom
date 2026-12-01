@@ -1040,7 +1040,15 @@ def test_flag_and_log_names():
     assert len(P.AREA_FLAG_NAMES) == 73 and P.AREA_FLAG_NAMES[16] == "Ready"
     m = {"type": 85, "group": 0, "parameter": 3, "areas": 1}
     assert P.describe_log(m) == "Arm Failed (85), group Not Reported (0), parameter 3, areas 0x1"
-    assert P.describe_log({**m, "type": 137}).startswith("unknown (137)")
+    assert P.describe_log({**m, "type": 129}).startswith("unknown (129)")
+
+
+def test_remote_access_begin_is_a_known_log_entry():
+    # Issue #58 (Elite 64, ComIP): the panel's log as the Texecom app shows it calls 137
+    # "Remote Access Begin"; parameter 101 was an app user, 100 Texecom Cloud Services.
+    m = P.decode_message(bytes.fromhex("05 89 09 65 01 a5 b7 b0 68"))
+    assert P.describe_log(m) == ("Remote Access Begin (137), group Maintenance Alarm (9), parameter 101, areas 0x1")
+    assert capture.unrecognised(m) is None
 
 
 async def test_diagnostics_name_the_flags_and_read_the_system_flags(fake, caplog):
@@ -1134,6 +1142,32 @@ async def test_mains_from_a_real_panels_readings(fake):
         assert [t for t, _d in events] == ["fault", "fault_cleared", "fault"]
     finally:
         await panel.stop()
+
+
+async def test_mains_off_logs_ac_fail_again_after_the_repeat_time(fake):
+    """A real Premier Elite 24 logs AC Fail the moment the mains goes, and once
+    more 5 min 1 s later (8 Oct and 2 Nov 2026). The simulated panel does the
+    same; mains back before the repeat means no second entry."""
+    from fake_connect_panel import run_command
+
+    def ac_fails() -> int:
+        return sum(1 for entry in fake.log.values() if entry[0] == 47 and entry[1] == 9)
+
+    fake.ac_fail_repeat = 0.1
+    run_command(fake, "mains off")
+    assert ac_fails() == 1
+    await wait_for(lambda: ac_fails() == 2)
+    await asyncio.sleep(0.2)
+    assert ac_fails() == 2  # one repeat only
+    run_command(fake, "mains on")
+    run_command(fake, "mains off")
+    run_command(fake, "mains on")  # back before the repeat
+    await asyncio.sleep(0.2)
+    assert ac_fails() == 3  # only the new failure's own entry
+    fake.ac_fail_repeat = 0
+    run_command(fake, "mains off")
+    await asyncio.sleep(0.2)
+    assert ac_fails() == 4  # 0: never repeats
 
 
 async def test_a_single_battery_reading_is_a_blip(fake):
@@ -1587,6 +1621,55 @@ async def test_a_recorded_session_on_a_real_panel_goes_the_same_way(path):
     finally:
         await panel.stop()
         await fake.close()
+
+
+@pytest.mark.parametrize("path", RECORDED, ids=[p.stem for p in RECORDED])
+async def test_a_recorded_session_answers_readings_as_the_real_panel_did(path):
+    # A real-*.json also holds "recent_reads": what the real panel answered when asked for
+    # area flags and power. After the replay the simulated panel answers the same, so the
+    # driver reads what Home Assistant really read then.
+    shared = load_diagnostics(path)
+    reads = shared["recent_reads"]
+    flags = [r for r in reads if r["read"] == "area_flags"]
+    power = [r for r in reads if r["read"] == "power"]
+    assert flags
+    fake = FakeConnectPanel.from_diagnostics(shared)
+    fake.area_states[1] = 0
+    fake.zone_state = dict.fromkeys(fake.zone_state, 0)
+    fake.scripted = True
+    await fake.start()
+    panel = await make_panel(fake)
+    try:
+        sent = await fake.replay(speed=0)
+        await wait_for(lambda: len(panel.capture.recent) >= sent)
+        await asyncio.sleep(0.1)
+        await panel.refresh_areas()
+        assert P.area_flags_set(panel.client.last_area_flags, 1, panel.panel_zones) == sorted(flags[-1]["flags"])
+        if power:
+            await panel.read_power()
+            assert panel.extra["power"] == P.decode_system_power(bytes.fromhex(power[-1]["raw"]))
+    finally:
+        await panel.stop()
+        await fake.close()
+
+
+async def test_a_replay_in_parts_answers_each_reading_once_its_time_comes():
+    fake = FakeConnectPanel()
+    fake.recorded = [
+        {"at": "2026-11-02 10:00:00.000", "raw": "01 01 00"},
+        {"at": "2026-11-02 10:00:10.000", "raw": "01 01 00"},
+    ]
+    fake.recorded_reads = [
+        {"at": "2026-11-02 09:59:59.000", "read": "area_flags", "area": 1, "flags": [16, 25]},
+        {"at": "2026-11-02 10:00:05.000", "read": "power", "raw": "b0a4a60000"},
+        {"at": "2026-11-02 10:00:10.000", "read": "area_flags", "area": 1, "flags": [29]},
+    ]
+    await fake.replay(fake.recorded[:1], speed=0)
+    assert fake.flags_override == {1: {16, 25}}
+    assert fake.power_override is None  # its time hasn't come
+    await fake.replay(fake.recorded[1:], speed=0)
+    assert fake.power_override == bytes.fromhex("b0a4a60000")
+    assert fake.flags_override == {1: {29}}
 
 
 @pytest.mark.parametrize(
