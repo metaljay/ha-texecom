@@ -111,6 +111,11 @@ class ConnectClient:
             self._reader, self._writer = await asyncio.wait_for(
                 asyncio.open_connection(self.host, self.port), CONNECT_TIMEOUT
             )
+        except ConnectionRefusedError as err:
+            # Python words this the same as any other failed connection
+            # ("Connect call failed"), so say it plainly: a SmartCom on
+            # firmware V5 or in Monitor Mode refuses like this (#61).
+            raise Unreachable(f"cannot reach {self.host}:{self.port} (connection refused)") from err
         except (OSError, TimeoutError) as err:
             raise Unreachable(f"cannot reach {self.host}:{self.port} ({err})") from err
         self._read_task = asyncio.get_running_loop().create_task(self._read_loop())

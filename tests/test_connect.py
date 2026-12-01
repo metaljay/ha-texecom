@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import socket
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -15,7 +16,14 @@ from fake_connect_panel import FAKE_USERS, FakeConnectPanel, load_diagnostics, u
 
 from custom_components.texecom.connect import capture
 from custom_components.texecom.connect import protocol as P
-from custom_components.texecom.connect.client import ConnectClient, ConnectError, LoginRejected, PanelBusyError, Timing
+from custom_components.texecom.connect.client import (
+    ConnectClient,
+    ConnectError,
+    LoginRejected,
+    PanelBusyError,
+    Timing,
+    Unreachable,
+)
 from custom_components.texecom.connect.discovery import probe
 from custom_components.texecom.connect.panel import ConnectPanel
 from custom_components.texecom.panel import (
@@ -202,6 +210,19 @@ async def test_probe_discovers_zones_and_areas(fake):
 async def test_wrong_udl_is_rejected(fake):
     with pytest.raises(LoginRejected):
         await probe("127.0.0.1", fake.port, "9999")
+
+
+async def test_a_refused_connection_says_so():
+    """A SmartCom on firmware V5 or in Monitor Mode refuses the connection
+    outright (#61), like a closed port: the error says "connection refused" in
+    the same words on every system, so the notices can tell it apart."""
+    with socket.socket() as s:  # a port nothing listens on
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    with pytest.raises(Unreachable) as caught:
+        await ConnectClient("127.0.0.1", port, "1234").connect()
+    assert str(caught.value) == f"cannot reach 127.0.0.1:{port} (connection refused)"
+    assert isinstance(caught.value.__cause__, ConnectionRefusedError)
 
 
 async def test_zone_events_and_initial_state(fake):
