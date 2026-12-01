@@ -115,7 +115,9 @@ class ConnectionMixin:
             try:
                 reader, writer = await self._open()
             except Exception as err:  # any failure to open (e.g. a path pyserial won't take): retry
-                self.last_error = problem = f"cannot open {self.description}: {err}"
+                # Python words a refusal like any other failure ("Connect call failed").
+                reason = "connection refused" if isinstance(err, ConnectionRefusedError) else err
+                self.last_error = problem = f"cannot open {self.description}: {reason}"
             else:
                 self._writer = writer
                 self._last_data = time.monotonic()

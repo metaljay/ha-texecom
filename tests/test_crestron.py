@@ -715,6 +715,9 @@ async def test_a_bridge_thats_down_gives_one_warning_not_one_per_attempt(caplog)
         await wait_for(lambda: sum("cannot open" in r.getMessage() for r in caplog.records) >= 6)
         warnings = [r.getMessage() for r in caplog.records if r.levelname == "WARNING"]
         assert len(warnings) == 1 and "still trying" in warnings[0]
+        # Said in the same words as the Connect driver, so the Repairs notice
+        # reads it as a refusal rather than as nothing answering.
+        assert panel.last_error == f"cannot open 127.0.0.1:{number}: connection refused"
     finally:
         await panel.stop()
 
