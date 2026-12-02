@@ -11,7 +11,7 @@
       },
       "connect": {
         "title": "Your SmartCom",
-        "description": "The SmartCom talks to one thing at a time: while Home Assistant is connected, the Texecom app can't connect (your alarm and its notifications carry on as normal). If you use Homebridge or texecom2mqtt, turn them off first.\n\nStuck? See the [setup guide]({help}).",
+        "description": "The SmartCom talks to one thing at a time: while Home Assistant is connected, the Texecom app can't connect (your alarm and its notifications carry on as normal). If you use Homebridge or texecom2mqtt, turn them off first.\n\n**A SmartCom on firmware V5, or set up in Monitor Mode, won't let Home Assistant in:** Texecom switched off connections from the home network on purpose. If yours is one, connect Home Assistant through a ComIP or a spare COM port instead (the setup guide says how).\n\nStuck? See the [setup guide]({help}).",
         "data": {
           "host": "IP address",
           "port": "Port",
