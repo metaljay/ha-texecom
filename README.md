@@ -35,7 +35,7 @@ Use your Texecom **Premier Elite** alarm from **Home Assistant** (and Apple Home
 
 > ℹ️ The SmartCom talks to one thing at a time: while Home Assistant is connected, the Texecom app can't. Your alarm (and the app's alarm notifications) carry on as normal. Turn off Homebridge or texecom2mqtt first if you use them.
 
-> ⚠️ **A SmartCom on firmware V5, or in Monitor Mode, shuts Home Assistant out.** It doesn't accept connections from the home network, and Texecom says that's on purpose ([#61](https://github.com/metaljay/ha-texecom/issues/61)). If yours does this, use a **ComIP** on a spare COM port (Texecom's own suggestion) or [Crestron](https://github.com/metaljay/ha-texecom/blob/main/docs/user/crestron.md) instead: see [what to do](https://github.com/metaljay/ha-texecom/blob/main/docs/user/troubleshooting.md#smartcom-firmware-v5). The SmartCom carries on with the app and alarm reporting.
+> ⚠️ **A SmartCom in Monitor Mode shuts Home Assistant out** (seen with firmware V5 and earlier). It doesn't accept connections from the home network, and Texecom says that's on purpose ([#61](https://github.com/metaljay/ha-texecom/issues/61)). If yours does this, use a **ComIP** on a spare COM port (Texecom's own suggestion) or [Crestron](https://github.com/metaljay/ha-texecom/blob/main/docs/user/crestron.md) instead: see [what to do](https://github.com/metaljay/ha-texecom/blob/main/docs/user/troubleshooting.md#smartcom-firmware-v5). The SmartCom carries on with the app and alarm reporting.
 
 </details>
 

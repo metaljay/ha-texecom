@@ -2,7 +2,7 @@
 
 Most people should use **Texecom Connect** with a SmartCom or ComIP ([Setting it up](setup.md)). Crestron is the other way in: one of the panel's COM ports set to **Crestron System**, reached through a serial-to-network adapter ([build your own](#build-your-own-adapter), or a ComIP switched to Crestron), or a USB-serial cable on the Home Assistant machine.
 
-It's useful for keeping the Texecom app on its SmartCom while Home Assistant uses a spare COM port, including a SmartCom that [turns Home Assistant away](troubleshooting.md#smartcom-firmware-v5) (firmware V5 or Monitor Mode): Crestron on COM3 has been shown working alongside one.
+It's useful for keeping the Texecom app on its SmartCom while Home Assistant uses a spare COM port, including a SmartCom that [turns Home Assistant away](troubleshooting.md#smartcom-firmware-v5) (in Monitor Mode): Crestron on COM3 has been shown working alongside one.
 
 ## How it differs from Texecom Connect
 
