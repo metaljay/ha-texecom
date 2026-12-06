@@ -364,6 +364,15 @@ class ConnectPanel(RediscoveryMixin, EventsMixin, ConditionsMixin, ClockMixin, T
         area = self.areas.get(number)
         if area is None:
             return
+        if state == "alarm memory":
+            # Alarm (0) in an area that isn't set: an alarm already showing
+            # (a 24-hour zone sounding while disarmed) stays until the panel
+            # says "disarmed"; otherwise it's an alarm that's over (#63). The
+            # cost: a 24-hour alarm already sounding when Home Assistant
+            # connects shows only from the panel's next area message.
+            if area.state == TRIGGERED:
+                return
+            state = "disarmed"
         if (
             from_flags
             and state != "disarmed"

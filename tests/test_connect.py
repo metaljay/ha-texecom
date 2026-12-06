@@ -130,6 +130,24 @@ def test_area_flags_decoding():
     assert P.decode_area_flags(bytes(flags), [1], 24)[1] == ("in exit", None)
 
 
+def test_the_alarm_flag_alone_is_alarm_memory():
+    """Flag 0 (Alarm) stayed set after the disarm on an Elite 48 (V4.02.01)
+    and an Elite 88 (V6.06.03, #63), so a reconnect the morning after a
+    disarmed alarm showed the area in alarm. It counts only while the area
+    is armed; the owner's Elite 24 (V6.05.03) never set it at all."""
+
+    def decode(*names: int) -> tuple[str, int | None]:
+        flags = bytearray(72)
+        for flag in names:
+            flags[flag] = 1
+        return P.decode_area_flags(bytes(flags), [1], 24)[1]
+
+    assert decode(P.FLAG_ALARM, 16, 25, 29) == ("alarm memory", None)  # after a disarm, or a 24-hour alarm
+    assert decode(P.FLAG_ALARM, P.FLAG_ARMED, P.FLAG_FULL_ARMED) == ("in alarm", None)
+    assert decode(P.FLAG_ALARM, P.FLAG_PART_ARMED, P.FLAG_PART_ARM_1) == ("in alarm", None)
+    assert decode(P.FLAG_ALARM, P.FLAG_ARMED, P.FLAG_ENTRY) == ("in alarm", None)
+
+
 def test_area_flags_from_a_real_part_arm():
     """Read from a Premier Elite 24 (V6.05.03) on 14 Oct 2026, part arming
     with Part Arm 3 at the keypad. Part Arming (24) stayed set all the time
@@ -683,6 +701,65 @@ async def test_reconnects_after_the_panel_hangs_up(fake):
         await wait_for(lambda: events)
         await asyncio.sleep(0.1)
         assert events == [("zone_alarm", {"zone": 2, "zone_name": "Lounge", "tamper": False})]
+    finally:
+        await panel.stop()
+
+
+async def test_a_reconnect_after_a_disarmed_alarm_stays_disarmed(fake):
+    """A panel that keeps flag 0 set after an alarm is disarmed (alarm
+    memory, #63) mustn't show the area in alarm again when Home Assistant
+    reconnects. An alarm still going on when it reconnects still shows."""
+    fake.alarm_memory = True
+    panel = await make_panel(fake)
+    try:
+        fake.set_area(3)
+        await wait_for(lambda: panel.areas[1].state == ARMED_AWAY)
+        fake.set_area(5)
+        await wait_for(lambda: panel.areas[1].state == TRIGGERED)
+        fake.set_area(0)
+        await wait_for(lambda: panel.areas[1].state == DISARMED)
+        connections = fake.connections
+        fake.drop_all()
+        await wait_for(lambda: panel.connected and fake.connections > connections)
+        panel._disarmed_at.clear()  # hours later, as in #63: past the stale-flags grace after a disarm
+        await panel.refresh()
+        assert panel.areas[1].state == DISARMED
+        fake.set_area(3)
+        fake.set_area(5)
+        await wait_for(lambda: panel.areas[1].state == TRIGGERED)
+        panel.areas[1].state = ARMED_AWAY  # a missed "in alarm" message: the re-read still finds the alarm
+        await panel.refresh()
+        assert panel.areas[1].state == TRIGGERED
+    finally:
+        await panel.stop()
+
+
+async def test_a_24_hour_alarm_while_disarmed_survives_the_re_read(fake):
+    """An alarm in a disarmed area (a 24-hour zone, a panic) on a panel that
+    sets flag 0 while it sounds: the keep-alive re-read finds flag 0 but no
+    Armed flag, and mustn't turn the alarm into "disarmed" (reviewer, #63)."""
+    panel = await make_panel(fake)
+    try:
+        fake.set_area(5)
+        await wait_for(lambda: panel.areas[1].state == TRIGGERED)
+        await panel.refresh_areas()
+        assert panel.areas[1].state == TRIGGERED
+        fake.set_area(0)  # the panel's own "disarmed" still ends it
+        await wait_for(lambda: panel.areas[1].state == DISARMED)
+    finally:
+        await panel.stop()
+
+
+async def test_alarm_memory_still_corrects_a_missed_disarm(fake):
+    """An armed area whose "disarmed" message was missed: a re-read showing
+    only alarm memory (flag 0, no Armed flag) means it's disarmed now."""
+    panel = await make_panel(fake)
+    try:
+        fake.set_area(3)
+        await wait_for(lambda: panel.areas[1].state == ARMED_AWAY)
+        fake.flags_override[1] = {P.FLAG_ALARM, P.FLAG_READY}  # disarmed, with no message
+        await panel.refresh_areas()
+        assert panel.areas[1].state == DISARMED
     finally:
         await panel.stop()
 

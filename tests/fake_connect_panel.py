@@ -138,6 +138,12 @@ class FakeConnectPanel:
         # A real panel kept Part Arming set while armed with a part arm that
         # has nothing programmed (Premier Elite 24, V6.05.03, 14 Oct 2026).
         self.sticky_part_arming = False
+        # Area flag 0 (Alarm) left set after an alarm is disarmed, until the
+        # next arm: alarm memory, as on an Elite 48 (V4.02.01) and an Elite 88
+        # (V6.06.03, #63). The owner's Elite 24 never set flag 0.
+        self.alarm_memory = False
+        self._alarm_memory_areas: set[int] = set()
+        self._armed_alarms: set[int] = set()  # alarms in areas that were set (Armed, 21, stays set)
         # After "part armed" (4), V6 panels send 5 + the part arm (6, 7 or 8); a V5.02 panel didn't.
         self.part_armed_states = True
         self.display: str | None = None  # the keypad's text; None: "Premier Elite" and the time
@@ -260,6 +266,7 @@ class FakeConnectPanel:
     def drop_all(self, alarm: bool = False) -> None:
         """Panel hangs up (as when it reports an alarm through the module)."""
         if alarm:
+            self._armed_alarms.add(1)  # the SmartCom reports an alarm from a set area
             self.area_state = 5
         for w in list(self.writers):
             w.write(b"+++")
@@ -283,6 +290,15 @@ class FakeConnectPanel:
         if self.flags_lag:
             until = asyncio.get_running_loop().time() + self.flags_lag
             self._flags_before[area] = (self.area_states[area], self.part_arms[area], until)
+        if self.alarm_memory and self.area_states[area] == 5 and state == 0:
+            self._alarm_memory_areas.add(area)
+        elif state in (1, 3, 4):
+            self._alarm_memory_areas.discard(area)
+        if state == 5 and self.area_states[area] != 5:
+            if self.area_states[area] in (2, 3, 4):
+                self._armed_alarms.add(area)
+            else:
+                self._armed_alarms.discard(area)
         self.area_states[area], self.part_arms[area] = state, part_arm
         self.send(bytes([P.MSG_AREA, area, state]))
         if state == 4 and part_arm and self.part_armed_states:
@@ -502,7 +518,7 @@ class FakeConnectPanel:
                 flags[P.FLAG_INTERNAL_ALARM] |= bit
                 flags[62] |= bit  # Speaker Mimic
             on = {
-                5: (P.FLAG_ALARM,),
+                5: (P.FLAG_ALARM,) + ((P.FLAG_ARMED,) if area in self._armed_alarms else ()),
                 # In an exit delay part_arm is what it's arming to (0: a full
                 # arm; None: the flags don't say, as on some panels).
                 1: (P.FLAG_EXIT,)
@@ -518,6 +534,8 @@ class FakeConnectPanel:
                 4: (P.FLAG_ARMED, P.FLAG_PART_ARMED, P.FLAG_PART_ARM_1 + (part_arm or 1) - 1)
                 + ((P.FLAG_PART_ARMING,) if self.sticky_part_arming else ()),
             }.get(s, ())
+            if area in self._alarm_memory_areas:
+                on += (P.FLAG_ALARM,)
             for flag in on:
                 flags[flag] |= bit
             if area in self.flags_override:  # a recorded panel's own answer

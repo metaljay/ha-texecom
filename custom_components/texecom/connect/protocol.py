@@ -289,7 +289,9 @@ def decode_area_flags(flags: bytes, areas: list[int], panel_zones: int | None) -
     """Each area's (state, part_arm) from a GET_AREA_FLAGS reply starting at flag 0.
 
     In an exit delay, part_arm is what the area is arming to: 1-3 a part
-    arm, 0 a full arm, None if the flags don't say (yet)."""
+    arm, 0 a full arm, None if the flags don't say (yet). "alarm memory" is
+    Alarm (0) in an area that isn't set: an alarm that's over, or one
+    sounding while disarmed (a 24-hour zone); the flags can't tell which."""
     size = area_bytes(panel_zones)
 
     def is_set(flag: int, area: int) -> bool:
@@ -305,10 +307,16 @@ def decode_area_flags(flags: bytes, areas: list[int], panel_zones: int | None) -
             None,
         )
 
+    set_flags = (FLAG_ARMED, FLAG_FULL_ARMED, FLAG_PART_ARMED, FLAG_FORCE_ARMED, FLAG_ENTRY, FLAG_SECOND_ENTRY)
     result: dict[int, tuple[str, int | None]] = {}
     for area in areas:
         if is_set(FLAG_ALARM, area):
-            result[area] = ("in alarm", None)
+            # Alarm (0) is an alarm only while the area is set: some panels
+            # keep it after the disarm as alarm memory (an Elite 48 on
+            # V4.02.01, an Elite 88 on V6.06.03, #63), so a reconnect hours
+            # later showed a disarmed area in alarm.
+            set_now = any(is_set(f, area) for f in set_flags)
+            result[area] = ("in alarm" if set_now else "alarm memory", None)
         elif is_set(FLAG_ENTRY, area) or is_set(FLAG_SECOND_ENTRY, area):
             result[area] = ("in entry", None)
         elif (is_set(FLAG_EXIT, area) or is_set(FLAG_PART_ARMING, area)) and not is_set(FLAG_ARMED, area):
