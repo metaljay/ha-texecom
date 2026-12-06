@@ -14,6 +14,11 @@ from custom_components.texecom.binary_sensor import guess_device_class
         ("Front Door", C.DOOR),
         ("FrontDoor", C.DOOR),
         ("Garage Door", C.GARAGE_DOOR),
+        ("Garage Roller", C.GARAGE_DOOR),  # a roller door's contact (#63)
+        ("Roller Shutter", C.DOOR),
+        ("Rear Roller", C.DOOR),
+        ("Dual Comm Fault", C.PROBLEM),  # an Auxiliary zone wired to a comms fault output (#63)
+        ("Comms Fault", C.PROBLEM),
         ("Bedroom Window", C.WINDOW),
         ("WindowContact", C.WINDOW),
         ("Indoor PIR", C.MOTION),

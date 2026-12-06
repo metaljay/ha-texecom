@@ -78,7 +78,7 @@ Your area (named by your installer, e.g. *House*) is now **the alarm**: a device
 ## 5. Finish off
 
 - 🏷️ **Rooms.** Zones whose names match a room you already have go in that room by themselves: a zone called *Kitchen* or *Kitchen PIR* goes in *Kitchen*, and *Lounge* goes in *Living Room* if that room has *Lounge* as an alias. Put the others in a room from their device page.
-- 🔁 **How a zone shows.** Doors (and anything named "contact" or "safe"), windows, smoke, gas and tamper loops (a bell, sounder, siren or keypad) are worked out from the zone's name and type (the panel can't tell a door contact from a motion detector, so the name is the only clue); everything else shows as motion. To change one, open it and use **⚙️ Settings → Show as**.
+- 🔁 **How a zone shows.** Doors (and anything named "contact", "roller" or "safe"), windows, smoke, gas, tamper loops (a bell, sounder, siren or keypad) and fault outputs (anything named "fault") are worked out from the zone's name and type (the panel can't tell a door contact from a motion detector, so the name is the only clue); everything else shows as motion. To change one, open it and use **⚙️ Settings → Show as**.
 - 👤 **Keypad users.** The first time Home Assistant connects, it fills in the names your installer stored in the panel, so the alarm says *changed by Sam* rather than *User 3*. The panel sends each user's code with the name; Home Assistant drops the codes at once. To change the names: **⚙️ → Keypad user names** ([Options](using.md#options)).
 - 🍏 **Apple Home**: see [Apple Home](apple-home.md).
 - ⚡ **Arm automatically when everyone leaves**, and other ideas: see [Automations](automations.md).

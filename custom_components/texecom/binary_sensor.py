@@ -23,10 +23,11 @@ ZONE_TYPE_GAS = 11
 ZONE_TYPES_PANIC = (7, 8, 20, 21)
 ZONE_TYPE_TAMPER = 13
 
-_OPENING = re.compile(r"\b(door|gate|shutter|patio|contact|safe)\b", re.IGNORECASE)
+_OPENING = re.compile(r"\b(door|gate|shutter|roller|patio|contact|safe)\b", re.IGNORECASE)
 _WINDOW = re.compile(r"\b(window|windows)\b", re.IGNORECASE)
-_GARAGE_DOOR = re.compile(r"\bgarage door\b", re.IGNORECASE)
+_GARAGE_DOOR = re.compile(r"\bgarage (door|roller)\b", re.IGNORECASE)
 _TAMPER = re.compile(r"\b(tamper|bell|sounder|siren|keypad)\b", re.IGNORECASE)  # tamper loops
+_FAULT = re.compile(r"\bfault\b", re.IGNORECASE)  # a zone wired to a fault output, e.g. a comms fault
 _SHOCK = re.compile(r"\b(shock|vibration)\b", re.IGNORECASE)
 
 
@@ -46,6 +47,8 @@ def guess_device_class(name: str, panel_type: int | None) -> BinarySensorDeviceC
         return BinarySensorDeviceClass.TAMPER
     if _TAMPER.search(name):
         return BinarySensorDeviceClass.TAMPER
+    if _FAULT.search(name):
+        return BinarySensorDeviceClass.PROBLEM
     if _GARAGE_DOOR.search(name):
         return BinarySensorDeviceClass.GARAGE_DOOR
     if _WINDOW.search(name):
