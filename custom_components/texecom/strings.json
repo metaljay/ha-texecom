@@ -11,7 +11,7 @@
       },
       "connect": {
         "title": "Your SmartCom",
-        "description": "The SmartCom talks to one thing at a time: while Home Assistant is connected, the Texecom app can't connect (your alarm and its notifications carry on as normal). If you use Homebridge or texecom2mqtt, turn them off first.\n\n**A SmartCom in Monitor Mode won't let Home Assistant in:** Texecom switched off connections from the home network on purpose. If yours is one, connect Home Assistant through a ComIP or a spare COM port instead (the setup guide says how).\n\nStuck? See the [setup guide]({help}).",
+        "description": "The SmartCom talks to one thing at a time: while Home Assistant is connected, the Texecom app can't connect (your alarm and its notifications carry on as normal). If you use Homebridge or texecom2mqtt, turn them off first.\n\n**A SmartCom in Monitor Mode, or any SmartCom Pro, won't let Home Assistant in:** Texecom switched off connections from the home network on purpose. If yours is one, connect Home Assistant through a ComIP or a spare COM port instead (the setup guide says how).\n\nStuck? See the [setup guide]({help}).",
         "data": {
           "host": "IP address",
           "port": "Port",
@@ -139,7 +139,7 @@
     },
     "error": {
       "cannot_connect": "Couldn't connect. Check the address and port. If the Texecom app, Homebridge or texecom2mqtt was connected a moment ago, wait a minute and try again.",
-      "connection_refused": "Something at that address turned the connection away. Check the port (10001 for a SmartCom or ComIP), and that Homebridge or texecom2mqtt isn't connected. If it never connects and it's a SmartCom, it may be in Monitor Mode, which doesn't accept connections from the home network: see the troubleshooting guide.",
+      "connection_refused": "Something at that address turned the connection away. Check the port (10001 for a SmartCom or ComIP), and that Homebridge or texecom2mqtt isn't connected. If it never connects and it's a SmartCom Pro, or a SmartCom in Monitor Mode, it doesn't accept connections from the home network: see the troubleshooting guide.",
       "invalid_auth": "The panel refused the UDL code. Check it with your installer: Texecom's default is 1234. If the keypad shows UDL Lockout, the panel is turning every code away for now.",
       "invalid_udl": "The UDL code is up to 16 letters, digits or symbols, as set on the panel.",
       "no_zones": "Connected, but the panel reported no zones in use.",
@@ -380,7 +380,7 @@
     },
     "panel_offline_refused": {
       "title": "{name} is turning Home Assistant away",
-      "description": "For {minutes} minutes, the SmartCom or ComIP at **{address}** has refused every connection from Home Assistant. It's on the network, but won't let Home Assistant in.\n\n- Check the port (10001 for a SmartCom or ComIP, 10002 for a ComWiFi), and that nothing else is connected to it (Homebridge, texecom2mqtt, a second Home Assistant).\n- **A SmartCom in Monitor Mode doesn't accept connections from the home network**, on purpose. Home Assistant can't get round that: connect it through a ComIP or another spare COM port instead.\n\nThis notice clears itself once the panel is back. [What to do]({help})"
+      "description": "For {minutes} minutes, the SmartCom or ComIP at **{address}** has refused every connection from Home Assistant. It's on the network, but won't let Home Assistant in.\n\n- Check the port (10001 for a SmartCom or ComIP, 10002 for a ComWiFi), and that nothing else is connected to it (Homebridge, texecom2mqtt, a second Home Assistant).\n- **A SmartCom in Monitor Mode, or any SmartCom Pro, doesn't accept connections from the home network**, on purpose. Home Assistant can't get round that: connect it through a ComIP or another spare COM port instead.\n\nThis notice clears itself once the panel is back. [What to do]({help})"
     },
     "unrecognised_messages": {
       "title": "Your alarm panel said something new: would you share it?",

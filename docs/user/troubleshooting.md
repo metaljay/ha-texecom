@@ -59,9 +59,11 @@ Check:
 
 <a id="smartcom-firmware-v5"></a>
 
-### A SmartCom that turns Home Assistant away (Monitor Mode)
+### A SmartCom that turns Home Assistant away (Monitor Mode, or a SmartCom Pro)
 
 A SmartCom in **Monitor Mode** doesn't accept connections from the home network: only Texecom Cloud (the app, and Wintex through the cloud) can reach the panel through it. Texecom says this is on purpose, so local connections can't get in the way of alarm reporting. It was first reported on **firmware V5**: after a SmartCom 4G updated to V5.05.27 (an Elite 48, November 2026), it refused every connection on port 10001 and Home Assistant lost the panel, though it still answered pings ([#61](https://github.com/metaljay/ha-texecom/issues/61)). It isn't the firmware itself: a SmartCom 4G in Monitor Mode couldn't be reached from the home network back in 2024, and a SmartCom on V4.02.06, registered with Texecom Cloud, refused in the same way ([texecom2mqtt-hassio#130](https://github.com/dchesterton/texecom2mqtt-hassio/issues/130)).
+
+**A SmartCom Pro always works this way.** Texecom's installation guide (INS894-5) says it only works in Monitor Mode on a Premier Elite, and that it needs no incoming connections: everything goes through Texecom Cloud, and it doesn't mention any local connection. Turning Monitor Mode off doesn't help: the panel then has nothing set up on COM1 and COM2, which the SmartCom Pro needs ([#61](https://github.com/metaljay/ha-texecom/issues/61)). Use one of the ways below.
 
 Home Assistant shows this as **"… is turning Home Assistant away"** in **Settings → Repairs**, or **"Something at that address turned the connection away"** when adding the panel.
 
