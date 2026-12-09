@@ -78,6 +78,10 @@ FLAG_PART_ARMED = 23
 FLAG_PART_ARMING = 24
 FLAG_FORCE_ARMED = 26
 FLAG_INTERNAL_ALARM = 44  # the internal sounders' alarm, e.g. a tamper while disarmed
+# Set while an alarm sounds where flag 0 isn't (an Elite 48 on V4.02.01):
+# Bell SAB, Strobe, Internal Alarm, Speaker Mimic. Not 29 Bell SCB, which an
+# Elite 24 (V6.05.03) kept set all the time.
+SOUNDING_FLAGS = (28, 30, FLAG_INTERNAL_ALARM, 62)
 FLAG_PART_ARM_1 = 50
 FLAG_PART_ARM_2 = 51
 FLAG_PART_ARM_3 = 52
@@ -98,6 +102,7 @@ AREA_FLAGS = (
     FLAG_PART_ARM_2,
     FLAG_PART_ARM_3,
     FLAG_FULL_ARMED_EXIT,
+    *(flag for flag in SOUNDING_FLAGS if flag != FLAG_INTERNAL_ALARM),
 )
 
 AREA_STATES = ("disarmed", "in exit", "in entry", "armed", "part armed", "in alarm")

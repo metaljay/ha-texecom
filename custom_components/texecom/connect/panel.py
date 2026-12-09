@@ -381,6 +381,13 @@ class ConnectPanel(RediscoveryMixin, EventsMixin, ConditionsMixin, ClockMixin, T
         ):
             self._log.debug("Connect: area %s: ignoring stale flags (%s) just after a disarm", number, state)
             return
+        if from_flags and area.state == TRIGGERED and state in ("armed", "part armed") and self._sounding(number):
+            # Some panels clear Alarm (0) while the alarm sounds, so a re-read
+            # mid-alarm (after the SmartCom hangs up to report it) says only
+            # "armed". While a sounder is on it's still the alarm (#64).
+            self._log.debug("Connect: area %s: flags say %s but the sounders are on; still in alarm", number, state)
+            self._alarm_at = time.monotonic()
+            return
         if state == "in alarm" or area.state == TRIGGERED:
             self._alarm_at = time.monotonic()
         if state in ("in entry", "armed", "part armed", "in alarm") and number in self._switch_disarmed:
@@ -435,6 +442,14 @@ class ConnectPanel(RediscoveryMixin, EventsMixin, ConditionsMixin, ClockMixin, T
             else:
                 changed_by = None  # a zone, not a user, sets an alarm off; named when it's reported
             self.set_area(number, TRIGGERED, area.part_arm, changed_by)
+
+    def _sounding(self, number: int) -> bool:
+        """Whether the last flag read shows the area's sounders on."""
+        flags = self.client.last_area_flags if self.client else None
+        if not flags:
+            return False
+        found = P.area_flags_set(flags, number, self.panel_zones)
+        return any(flag in found for flag in P.SOUNDING_FLAGS)
 
     def _learn_arming_to(self, number: int, part_arm: int | None) -> None:
         """From the flags in an exit delay: 0 a full arm, 1-3 a part arm, None

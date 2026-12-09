@@ -750,6 +750,61 @@ async def test_a_24_hour_alarm_while_disarmed_survives_the_re_read(fake):
         await panel.stop()
 
 
+async def test_a_re_read_while_the_sirens_sound_keeps_the_alarm(fake):
+    """On panels where flag 0 is clear while the alarm sounds (an Elite 48 on
+    V4.02.01; not known on V6), a re-read during an alarm, as after the
+    SmartCom hangs up to report it, says only "armed". While a sounder flag
+    is on it's still the alarm (#64); once they're off (disarmed and
+    re-armed while disconnected, say), the flags are believed."""
+    panel = await make_panel(fake)
+    try:
+        fake.set_area(3)
+        fake.set_area(5)
+        await wait_for(lambda: panel.areas[1].state == TRIGGERED)
+        # Armed and Full Armed, with Bell SAB, Strobe, Internal Alarm and Speaker Mimic (V4.02.01's alarm)
+        fake.flags_override[1] = {P.FLAG_ARMED, P.FLAG_FULL_ARMED, 28, 30, P.FLAG_INTERNAL_ALARM, 62}
+        await panel.refresh_areas()
+        assert panel.areas[1].state == TRIGGERED
+        fake.flags_override[1] = {P.FLAG_ARMED, P.FLAG_FULL_ARMED, 29}  # Bell SCB is always on: not a sounder
+        await panel.refresh_areas()
+        assert panel.areas[1].state == ARMED_AWAY
+    finally:
+        await panel.stop()
+
+
+async def test_the_sounders_keep_a_part_armed_alarm_but_not_a_disarm(fake):
+    panel = await make_panel(fake)
+    try:
+        fake.set_area(4, part_arm=1)
+        fake.set_area(5)
+        await wait_for(lambda: panel.areas[1].state == TRIGGERED)
+        fake.flags_override[1] = {P.FLAG_ARMED, P.FLAG_PART_ARMED, P.FLAG_PART_ARM_1, 62}
+        await panel.refresh_areas()
+        assert panel.areas[1].state == TRIGGERED
+        fake.flags_override[1] = {P.FLAG_READY, 28, 30}  # disarmed, sirens still winding down
+        await panel.refresh_areas()
+        assert panel.areas[1].state == DISARMED
+    finally:
+        await panel.stop()
+
+
+async def test_the_sounders_are_read_on_a_single_flag_panel(fake):
+    """A panel that can't read the flags in one go (an Elite 48 on V4.02.01,
+    the one seen with flag 0 clear mid-alarm) reads only the flags the driver
+    uses, so the sounder flags have to be among them."""
+    panel = await make_panel(fake)
+    try:
+        panel.client.single_flag_reads = True
+        fake.set_area(3)
+        fake.set_area(5)
+        await wait_for(lambda: panel.areas[1].state == TRIGGERED)
+        fake.flags_override[1] = {P.FLAG_ARMED, P.FLAG_FULL_ARMED, 30}  # the strobe
+        await panel.refresh_areas()
+        assert panel.areas[1].state == TRIGGERED
+    finally:
+        await panel.stop()
+
+
 async def test_alarm_memory_still_corrects_a_missed_disarm(fake):
     """An armed area whose "disarmed" message was missed: a re-read showing
     only alarm memory (flag 0, no Armed flag) means it's disarmed now."""
