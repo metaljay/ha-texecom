@@ -96,7 +96,7 @@ python tests/fake_connect_panel.py 10001 --demo --commands   # and take commands
 python tests/fake_connect_panel.py 10001 --demo --two-areas  # the Garage in a second area, GARAGE
 ```
 
-With `--commands` you type what the panel should do next: `lid open`, `aux open unlogged`, `mains off`, `user 3`, `armfail 4`, `zone 4 alarm`, `area alarm`, `area 2 armed`, `drop`, `busy 120`… (it prints the full list, `COMMANDS` in the file). `mains off` logs AC Fail at once and once more 301 seconds later, as the real panel did (`ac_fail_repeat` on the fake; 0 for never); `mains on` cancels the repeat. That's how to try notifications, the activity list and the blueprints on a test Home Assistant without touching a real alarm. To send commands while it runs in the background, feed it from a file:
+With `--commands` you type what the panel should do next: `lid open`, `aux open unlogged`, `mains off`, `user 3`, `armfail 4`, `zone 4 alarm`, `area alarm`, `area 2 armed`, `drop`, `busy 120`, `memory on`, `sounders on`… (it prints the full list, `COMMANDS` in the file). `mains off` logs AC Fail at once and once more 301 seconds later, as the real panel did (`ac_fail_repeat` on the fake; 0 for never); `mains on` cancels the repeat. That's how to try notifications, the activity list and the blueprints on a test Home Assistant without touching a real alarm. To send commands while it runs in the background, feed it from a file:
 
 ```bash
 touch fake.in

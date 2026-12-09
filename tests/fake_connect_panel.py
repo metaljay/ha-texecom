@@ -144,6 +144,9 @@ class FakeConnectPanel:
         self.alarm_memory = False
         self._alarm_memory_areas: set[int] = set()
         self._armed_alarms: set[int] = set()  # alarms in areas that were set (Armed, 21, stays set)
+        # While an alarm sounds, flag 0 clear and the sounder flags set
+        # instead, as on an Elite 48 (V4.02.01) (#64).
+        self.sounder_flags = False
         # After "part armed" (4), V6 panels send 5 + the part arm (6, 7 or 8); a V5.02 panel didn't.
         self.part_armed_states = True
         self.display: str | None = None  # the keypad's text; None: "Premier Elite" and the time
@@ -518,7 +521,8 @@ class FakeConnectPanel:
                 flags[P.FLAG_INTERNAL_ALARM] |= bit
                 flags[62] |= bit  # Speaker Mimic
             on = {
-                5: (P.FLAG_ALARM,) + ((P.FLAG_ARMED,) if area in self._armed_alarms else ()),
+                5: (P.SOUNDING_FLAGS if self.sounder_flags else (P.FLAG_ALARM,))
+                + ((P.FLAG_ARMED,) if area in self._armed_alarms else ()),
                 # In an exit delay part_arm is what it's arming to (0: a full
                 # arm; None: the flags don't say, as on some panels).
                 1: (P.FLAG_EXIT,)
@@ -558,6 +562,10 @@ COMMANDS = """Commands, one per line:
                                      internal alarm until a code is entered (user N)
   aux open|closed                    a detector's cover (Auxiliary Tamper, the shared circuit), the same
   lid|aux open unlogged              the same, but the panel doesn't log it (seen once on a real panel)
+  memory on|off                      alarm memory: flag 0 (Alarm) stays set after an alarm is disarmed,
+                                     until the next arm (an Elite 88 on V6.06.03, #63)
+  sounders on|off                    while an alarm sounds, flag 0 is clear and the sounder flags (28, 30,
+                                     44, 62) are set instead (an Elite 48 on V4.02.01, #64)
   armfail N                          arming failed: zone N was active when the exit time ended
   drop [N]                           hang up, as when the panel reports an alarm (and turn logins away
                                      for N seconds: what's logged meanwhile is caught up after the login)
@@ -619,6 +627,12 @@ def run_command(panel: FakeConnectPanel, line: str) -> str:
                 panel.open_tamper(TAMPER_LOGS[place], logged=not how)
             case [place, "closed"] if place in TAMPER_LOGS:
                 panel.send_log(TAMPER_LOGS[place], 12, 0, areas=0)
+            case ["memory", "on" | "off" as switch]:
+                panel.alarm_memory = switch == "on"
+                if not panel.alarm_memory:
+                    panel._alarm_memory_areas.clear()
+            case ["sounders", "on" | "off" as switch]:
+                panel.sounder_flags = switch == "on"
             case ["armfail", n]:
                 panel.send_log(85, 0, int(n))
             case ["drop", *seconds] if len(seconds) <= 1:

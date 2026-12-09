@@ -805,6 +805,35 @@ async def test_the_sounders_are_read_on_a_single_flag_panel(fake):
         await panel.stop()
 
 
+async def test_the_simulated_panel_can_show_both_quirks(fake):
+    """The simulated panel's "memory" and "sounders" commands, for trying
+    #63 and #64 in a real Home Assistant."""
+    from fake_connect_panel import run_command
+
+    panel = await make_panel(fake)
+    try:
+        run_command(fake, "memory on")
+        run_command(fake, "sounders on")
+        run_command(fake, "area armed")
+        run_command(fake, "area alarm")
+        await wait_for(lambda: panel.areas[1].state == TRIGGERED)
+        await panel.refresh_areas()
+        found = P.area_flags_set(panel.client.last_area_flags, 1, panel.panel_zones)
+        assert P.FLAG_ALARM not in found and P.FLAG_ARMED in found and 28 in found
+        assert panel.areas[1].state == TRIGGERED  # #64
+        run_command(fake, "area off")
+        await wait_for(lambda: panel.areas[1].state == DISARMED)
+        panel._disarmed_at.clear()  # hours later
+        await panel.refresh_areas()
+        assert P.FLAG_ALARM in P.area_flags_set(panel.client.last_area_flags, 1, panel.panel_zones)
+        assert panel.areas[1].state == DISARMED  # #63
+        run_command(fake, "memory off")
+        await panel.refresh_areas()
+        assert P.FLAG_ALARM not in P.area_flags_set(panel.client.last_area_flags, 1, panel.panel_zones)
+    finally:
+        await panel.stop()
+
+
 async def test_alarm_memory_still_corrects_a_missed_disarm(fake):
     """An armed area whose "disarmed" message was missed: a re-read showing
     only alarm memory (flag 0, no Armed flag) means it's disarmed now."""
