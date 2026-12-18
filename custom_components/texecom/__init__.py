@@ -36,7 +36,7 @@ from .dashboard import (
     async_update_alarm_buttons,
     async_upgrade_layout,
 )
-from .entity import panel_device_info
+from .entity import device_info_fields, panel_device_info
 from .factory import create_panel
 from .issues import clear_clock_issue, watch_connection, watch_unrecognised
 from .log_position import keep_log_position, remove_log_position, resume_log_position
@@ -78,7 +78,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: TexecomConfigEntry) -> b
     panel = create_panel(hass, entry)
     entry.runtime_data = panel
     # The panel device exists before the area and zone devices that link to it.
-    dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, **panel_device_info(entry, panel))
+    dr.async_get(hass).async_get_or_create(
+        config_entry_id=entry.entry_id, **device_info_fields(panel_device_info(entry, panel))
+    )
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     if entry.options.get(CONF_TIME_SYNC):
         clear_clock_issue(hass, entry)

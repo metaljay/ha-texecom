@@ -8,6 +8,8 @@ their device's name, so dashboards show "Front Door: Closed" rather than
 
 from __future__ import annotations
 
+from typing import Any
+
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
@@ -87,12 +89,14 @@ class TexecomEntity(Entity):
 def child_device_info(
     hass: HomeAssistant, entry: ConfigEntry, key: str, name: str, model: str, room_hint: str | None = None
 ) -> DeviceInfo:
-    info = DeviceInfo(
-        identifiers={(DOMAIN, f"{entry.entry_id}_{key}")},
-        manufacturer="Texecom",
-        model=model,
-        name=nice_name(name),
-    )
+    # Gathered first and passed in one go: from Home Assistant 2026.12 a
+    # DeviceInfo is no longer a dict, and setting its keys afterwards is deprecated.
+    fields: dict[str, Any] = {
+        "identifiers": {(DOMAIN, f"{entry.entry_id}_{key}")},
+        "manufacturer": "Texecom",
+        "model": model,
+        "name": nice_name(name),
+    }
     # Link to the panel device. Newer Home Assistant wants its device id
     # (via_device is deprecated from 2026.8); older versions only know via_device.
     if "via_device_id" in DeviceInfo.__annotations__:
@@ -102,9 +106,17 @@ def child_device_info(
         else:
             hub = registry.async_get_device(identifiers={(DOMAIN, entry.entry_id)})
         if hub:
-            info["via_device_id"] = hub.id
+            fields["via_device_id"] = hub.id
     else:
-        info["via_device"] = (DOMAIN, entry.entry_id)
+        fields["via_device"] = (DOMAIN, entry.entry_id)
     if room_hint and (area := matching_area(hass, room_hint)):
-        info["suggested_area"] = area
-    return info
+        fields["suggested_area"] = area
+    return DeviceInfo(**fields)
+
+
+def device_info_fields(info: DeviceInfo) -> dict[str, Any]:
+    """A DeviceInfo's fields, to pass to the device registry. From Home Assistant
+    2026.12 a DeviceInfo is a dataclass with as_dict() (unpacking it is
+    deprecated, and stops working in 2027.12); before that it is a plain dict."""
+    as_dict = getattr(info, "as_dict", None)
+    return as_dict() if as_dict else dict(info)
