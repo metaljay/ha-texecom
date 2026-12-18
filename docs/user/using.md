@@ -32,6 +32,16 @@ Home Assistant's own **Overview** picks the alarm up as well: its **Security** s
 - **Switching mode** (for example Night to Away) shows *Arming* while the panel switches over; you won't see *Disarmed* in between, so automations that run on disarming don't fire.
 - **Which mode it's arming to:** while it shows *Arming*, the alarm's `arming_to` attribute says what it'll be (`armed_away`, `armed_night`, `armed_home`…), whether it was armed here or at a keypad. It's empty the rest of the time, and when the panel doesn't say (with [Crestron](crestron.md), it's only there when Home Assistant armed it).
 
+
+### Arming Away while a room sensor is active
+
+With Texecom Connect, Home Assistant refuses an **Away** arm (from the dashboard, Apple Home or an automation) while a **Guard** zone in that area, such as a room's PIR, is active or was a few seconds ago. It says which, for example *Not armed: Lounge is active*, and shows the **Alarm not set** notification, because Apple Home can't show the reason. Without this, the panel accepts the arm and the alarm can go off just after it's set (a PIR sees someone moving). Keep out of the sensor's view and arm again.
+
+- Zones on the way out (**Entry/Exit** and **Guard Access** types) never stop an arm, and neither does a bypassed zone.
+- **Night, Home, Vacation and Custom bypass aren't checked.** Home Assistant can't tell which zones a part arm leaves out.
+- [Crestron](crestron.md) isn't checked either: it doesn't report zone types or areas.
+- To switch it off: **Configure → Arm buttons → Don't arm Away while a room sensor is active**. It doesn't reconnect to the panel.
+
 ## Ready to arm
 
 **Ready to arm** (on the alarm's device, and on the Alarm dashboard) says whether the panel would let the alarm set right now:
@@ -61,7 +71,7 @@ Open **Settings → Devices & services → Texecom**, then the **⚙️ cog** on
 
 | In the menu | What it does |
 |---|---|
-| **Arm buttons** | The part arm behind Night, Home, Vacation and Custom bypass. *Not used* hides the button. *Reconnects to the panel* |
+| **Arm buttons** | The part arm behind Night, Home, Vacation and Custom bypass. *Not used* hides the button. Changing the buttons *reconnects to the panel*. With Texecom Connect, also **Don't arm Away while a room sensor is active** (on to start with; [see below](#arming-away-while-a-room-sensor-is-active)), which applies straight away |
 | **Home Assistant alarm code** | Optional. Home Assistant asks for it before disarming (and, if you tick the box, before arming). It's checked by Home Assistant, not the panel, and has nothing to do with your keypad codes. **It stops Apple Home and some automations working**: see [what a code affects](#what-a-home-assistant-alarm-code-affects) first |
 | **Keypad user names** | One per line, like `3 = Sam`: the alarm then says *changed by Sam* instead of *User 3*, here and in the activity list. With a SmartCom or ComIP, they start as the names your installer stored in the panel: Home Assistant fills them in the first time it connects (the engineer code, user 0, as *Engineer*), unless you've already given names. After your installer changes them, tick *Fill in the names stored in the panel* to read them again. The panel sends each user's code with the name; Home Assistant drops the codes at once, without keeping or logging them |
 | **Notifications** | Whether Home Assistant shows a notification while the panel is on battery (after 2 minutes), or while a tamper is open (both on to start with) |

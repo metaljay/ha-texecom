@@ -17,6 +17,7 @@ Use your Texecom **Premier Elite** alarm from **Home Assistant** (and Apple Home
 
 - 🛡️ **An alarm** you can set to **Away**, **Night** or **Home**, or turn off, and see when it's arming, waiting for you to come in, or going off, and whether it's **ready to arm**. Changes at the keypad show straight away.
 - 🚪 **A sensor for every zone**, named as on your panel: doors, windows, motion, smoke and gas.
+- ✋ **No Away arm while a room sensor is active** (Texecom Connect): Home Assistant refuses it and says which zone, rather than the alarm going off just after it's set. Switch it off in the options.
 - 📋 **A ready-made Alarm dashboard**, built for you at the end of setup.
 - 🔋 **Panel health**: connection, mains power, battery, tampers, and what the keypad says.
 - 👤 **Who did it**: *changed by Sam* rather than *User 3*, with the names stored in the panel filled in for you (change them if you like), and an activity list in plain words: *didn't arm: Kitchen was active*, *reported a tamper*…
