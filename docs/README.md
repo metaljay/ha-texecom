@@ -10,6 +10,7 @@
 | [Automations](user/automations.md) | One-click automations (arm when everyone leaves, alerts on your phone), the `texecom_event` events |
 | [Troubleshooting](user/troubleshooting.md) | What error messages mean, Repairs notices, logs, diagnostics, known limits |
 | [Crestron](user/crestron.md) | Using a COM port set to Crestron instead of a SmartCom |
+| [Build your own COM-port adapter](user/build-an-adapter.md) | A Wi-Fi board on a spare COM port: parts, wiring, checks, and other ways that have worked |
 
 ## For people (and AI agents) working on the code
 

@@ -66,6 +66,7 @@ Use your Texecom **Premier Elite** alarm from **Home Assistant** (and Apple Home
 | Fix a problem | [Troubleshooting](https://github.com/metaljay/ha-texecom/blob/main/docs/user/troubleshooting.md) |
 | Build the Alarm dashboard by hand (if Home Assistant couldn't) | [Build the dashboard yourself](https://github.com/metaljay/ha-texecom/blob/main/docs/user/using.md#build-the-dashboard-yourself) |
 | Use a COM port set to Crestron instead of a SmartCom | [Crestron](https://github.com/metaljay/ha-texecom/blob/main/docs/user/crestron.md) |
+| Build a Wi-Fi adapter for a spare COM port | [Build your own COM-port adapter](https://github.com/metaljay/ha-texecom/blob/main/docs/user/build-an-adapter.md) |
 | Move over from Homebridge or texecom2mqtt | [Coming from Homebridge](https://github.com/metaljay/ha-texecom/blob/main/docs/user/setup.md#coming-from-homebridge-or-texecom2mqtt) |
 
 </details>

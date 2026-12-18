@@ -1,0 +1,120 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 600" width="940" height="600" role="img" aria-labelledby="t d" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="t">Wiring between the alarm panel, the level converter and the Wemos D1</title>
+  <desc id="d">The panel's COM port pins 3, 4 and 5 (0 V, RX and TX) go to the 5 V side of the level converter. The Wemos D1's GND, TX and RX pins go to its 3.3 V side, so that the panel's TX reaches the D1's RX and the D1's TX reaches the panel's RX. The D1's 5V and 3V3 pins power the two sides of the converter. The panel's auxiliary 12 V terminals power the D1 through a 12 V to 5 V converter plugged into its USB socket. Pins 1 and 2 of the COM port are left free.</desc>
+
+  <defs>
+    <marker id="aBlue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#1565c0"/></marker>
+    <marker id="aGreen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#2e7d32"/></marker>
+  </defs>
+
+  <!-- A white card, so the drawing reads the same in light and dark themes -->
+  <rect x="0" y="0" width="940" height="600" rx="10" fill="#ffffff"/>
+  <rect x="0.5" y="0.5" width="939" height="599" rx="10" fill="none" stroke="#d0d7de"/>
+
+  <!-- Alarm panel -->
+  <rect x="20" y="50" width="250" height="470" rx="8" fill="#f6f8fa" stroke="#57606a" stroke-width="1.5"/>
+  <text x="145" y="80" text-anchor="middle" font-size="18" font-weight="700" fill="#1f2328">Alarm panel</text>
+
+  <rect x="40" y="100" width="210" height="230" rx="6" fill="#ffffff" stroke="#8c959f"/>
+  <text x="145" y="124" text-anchor="middle" font-size="14" font-weight="700" fill="#1f2328">COM port (5 pins)</text>
+  <g font-size="14" fill="#1f2328">
+    <text x="54" y="155">1</text><text x="78" y="155" fill="#6e7781">+12 V: leave free</text>
+    <text x="54" y="190">2</text><text x="78" y="190" fill="#6e7781">not used</text>
+    <text x="54" y="225">3</text><text x="78" y="225">0 V</text>
+    <text x="54" y="260">4</text><text x="78" y="260">RX (into the panel)</text>
+    <text x="54" y="295">5</text><text x="78" y="295">TX (out of the panel)</text>
+  </g>
+  <g fill="#ffffff" stroke="#8c959f" stroke-width="1.5">
+    <circle cx="250" cy="150" r="6"/><circle cx="250" cy="185" r="6"/>
+  </g>
+  <g fill="#1f2328">
+    <circle cx="250" cy="220" r="6"/><circle cx="250" cy="255" r="6" fill="#1565c0"/><circle cx="250" cy="290" r="6" fill="#2e7d32"/>
+  </g>
+
+  <rect x="40" y="380" width="210" height="120" rx="6" fill="#ffffff" stroke="#8c959f"/>
+  <text x="145" y="404" text-anchor="middle" font-size="14" font-weight="700" fill="#1f2328">Aux 12 V terminals</text>
+  <text x="78" y="440" font-size="14" fill="#1f2328">+ (12 V)</text>
+  <text x="78" y="475" font-size="14" fill="#1f2328">− (0 V)</text>
+  <circle cx="250" cy="435" r="6" fill="#c62828"/>
+  <circle cx="250" cy="470" r="6" fill="#1f2328"/>
+
+  <!-- Level converter -->
+  <rect x="370" y="150" width="200" height="180" rx="8" fill="#f6f8fa" stroke="#57606a" stroke-width="1.5"/>
+  <text x="470" y="140" text-anchor="middle" font-size="18" font-weight="700" fill="#1f2328">Level converter</text>
+  <text x="382" y="172" font-size="12" font-weight="700" fill="#57606a">5 V SIDE</text>
+  <text x="558" y="172" text-anchor="end" font-size="12" font-weight="700" fill="#57606a">3.3 V SIDE</text>
+  <g font-size="14" fill="#1f2328">
+    <text x="384" y="195">HV or VB</text><text x="556" y="195" text-anchor="end">LV or VA</text>
+    <text x="384" y="225">GND</text><text x="556" y="225" text-anchor="end">GND</text>
+    <text x="384" y="260">channel 1</text><text x="556" y="260" text-anchor="end">channel 1</text>
+    <text x="384" y="295">channel 2</text><text x="556" y="295" text-anchor="end">channel 2</text>
+  </g>
+  <line x1="470" y1="180" x2="470" y2="318" stroke="#d0d7de" stroke-dasharray="4 4"/>
+  <circle cx="370" cy="190" r="6" fill="#c62828"/><circle cx="570" cy="190" r="6" fill="#e65100"/>
+  <circle cx="370" cy="220" r="6" fill="#1f2328"/><circle cx="570" cy="220" r="6" fill="#1f2328"/>
+  <circle cx="370" cy="255" r="6" fill="#1565c0"/><circle cx="570" cy="255" r="6" fill="#1565c0"/>
+  <circle cx="370" cy="290" r="6" fill="#2e7d32"/><circle cx="570" cy="290" r="6" fill="#2e7d32"/>
+
+  <!-- Wemos D1 -->
+  <rect x="690" y="50" width="230" height="470" rx="8" fill="#f6f8fa" stroke="#57606a" stroke-width="1.5"/>
+  <text x="805" y="80" text-anchor="middle" font-size="18" font-weight="700" fill="#1f2328">Wemos D1</text>
+  <g font-size="14" fill="#1f2328">
+    <text x="706" y="125">5V</text>
+    <text x="706" y="195">3V3</text>
+    <text x="706" y="225">GND</text>
+    <text x="706" y="260">TX</text>
+    <text x="706" y="295">RX</text>
+  </g>
+  <circle cx="690" cy="120" r="6" fill="#c62828"/>
+  <circle cx="690" cy="190" r="6" fill="#e65100"/>
+  <circle cx="690" cy="220" r="6" fill="#1f2328"/>
+  <circle cx="690" cy="255" r="6" fill="#1565c0"/>
+  <circle cx="690" cy="290" r="6" fill="#2e7d32"/>
+
+  <rect x="710" y="380" width="190" height="120" rx="6" fill="#ffffff" stroke="#8c959f"/>
+  <text x="805" y="404" text-anchor="middle" font-size="14" font-weight="700" fill="#1f2328">USB socket (5 V in)</text>
+  <text x="805" y="452" text-anchor="middle" font-size="13" fill="#57606a">power only</text>
+  <circle cx="710" cy="452" r="6" fill="#c62828"/>
+
+  <!-- 12 V to 5 V converter -->
+  <rect x="400" y="412" width="180" height="80" rx="8" fill="#f6f8fa" stroke="#57606a" stroke-width="1.5"/>
+  <text x="490" y="446" text-anchor="middle" font-size="15" font-weight="700" fill="#1f2328">12 V to 5 V</text>
+  <text x="490" y="468" text-anchor="middle" font-size="15" font-weight="700" fill="#1f2328">converter</text>
+  <circle cx="400" cy="435" r="6" fill="#c62828"/><circle cx="400" cy="470" r="6" fill="#1f2328"/>
+  <circle cx="580" cy="452" r="6" fill="#c62828"/>
+
+  <!-- Wires: panel to level converter -->
+  <path d="M256 220 H364" stroke="#1f2328" stroke-width="3" fill="none"/>
+  <text x="310" y="212" text-anchor="middle" font-size="12" fill="#1f2328">0 V</text>
+  <path d="M364 255 H258" stroke="#1565c0" stroke-width="3" fill="none" marker-end="url(#aBlue)"/>
+  <path d="M256 290 H362" stroke="#2e7d32" stroke-width="3" fill="none" marker-end="url(#aGreen)"/>
+
+  <!-- Wires: level converter to D1 -->
+  <path d="M576 190 H684" stroke="#e65100" stroke-width="3" fill="none"/>
+  <text x="630" y="182" text-anchor="middle" font-size="12" fill="#e65100">3.3 V</text>
+  <path d="M576 220 H684" stroke="#1f2328" stroke-width="3" fill="none"/>
+  <path d="M684 255 H578" stroke="#1565c0" stroke-width="3" fill="none" marker-end="url(#aBlue)"/>
+  <path d="M576 290 H682" stroke="#2e7d32" stroke-width="3" fill="none" marker-end="url(#aGreen)"/>
+
+  <!-- Wire: D1 5V round to the converter's 5 V side -->
+  <path d="M684 120 H640 V104 H330 V190 H364" stroke="#c62828" stroke-width="3" fill="none" stroke-linejoin="round"/>
+  <text x="485" y="96" text-anchor="middle" font-size="12" fill="#c62828">5 V</text>
+
+  <!-- Wires: power -->
+  <path d="M256 435 H394" stroke="#c62828" stroke-width="3" fill="none"/>
+  <text x="325" y="427" text-anchor="middle" font-size="12" fill="#c62828">12 V</text>
+  <path d="M256 470 H394" stroke="#1f2328" stroke-width="3" fill="none"/>
+  <text x="325" y="490" text-anchor="middle" font-size="12" fill="#1f2328">0 V</text>
+  <path d="M586 452 H704" stroke="#c62828" stroke-width="3" fill="none"/>
+  <text x="645" y="444" text-anchor="middle" font-size="12" fill="#c62828">5 V, USB plug</text>
+
+  <!-- Legend -->
+  <g font-size="13" fill="#1f2328">
+    <line x1="40" y1="552" x2="80" y2="552" stroke="#1565c0" stroke-width="3" marker-end="url(#aBlue)"/>
+    <text x="92" y="557">D1 talks to the panel (D1 TX to panel RX)</text>
+    <line x1="40" y1="578" x2="80" y2="578" stroke="#2e7d32" stroke-width="3" marker-end="url(#aGreen)"/>
+    <text x="92" y="583">Panel talks to the D1 (panel TX to D1 RX)</text>
+    <text x="520" y="557">Only two of the converter's channels are used.</text>
+    <text x="520" y="583">If it has a pin marked OE, join that to 3V3 too.</text>
+  </g>
+</svg>
