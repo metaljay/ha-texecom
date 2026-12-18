@@ -36,6 +36,7 @@ from ..const import (
     CONF_NOTIFY_MAINS,
     CONF_NOTIFY_TAMPER,
     CONF_PROTOCOL,
+    CONF_REFUSE_ARM_ZONE_ACTIVE,
     CONF_SESSION_READS,
     CONF_STATUS_POLL,
     CONF_TIME_SYNC,
@@ -87,11 +88,23 @@ class TexecomOptionsFlow(OptionsFlow):
             if error := arm_modes_error(user_input):
                 errors["base"] = error
             else:
-                return self._save(arm_mode_options(user_input))
+                changes = arm_mode_options(user_input)
+                if not crestron:  # Crestron has no zone types or areas to check
+                    changes[CONF_REFUSE_ARM_ZONE_ACTIVE] = bool(user_input.get(CONF_REFUSE_ARM_ZONE_ACTIVE, True))
+                return self._save(changes)
         current = {**self.config_entry.options, **(user_input or {})}
+        schema = arm_modes_schema(current, crestron, every_mode=True)
+        if not crestron:
+            schema = schema.extend(
+                {
+                    vol.Required(
+                        CONF_REFUSE_ARM_ZONE_ACTIVE, default=current.get(CONF_REFUSE_ARM_ZONE_ACTIVE, True)
+                    ): BooleanSelector()
+                }
+            )
         return self.async_show_form(
             step_id="arm_modes_crestron" if crestron else "arm_modes",
-            data_schema=arm_modes_schema(current, crestron, every_mode=True),
+            data_schema=schema,
             errors=errors,
             description_placeholders={"help": HELP_PART_ARMS},
         )

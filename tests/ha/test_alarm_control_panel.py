@@ -179,3 +179,78 @@ async def test_changed_by_uses_keypad_user_names(hass, fake):
     fake.set_area(0)
     await wait_for(lambda: hass.states.get(ALARM).attributes["changed_by"] == "User 4")
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+# ─── Not arming Away while a room sensor is active (OI-36) ─────────────────
+
+
+def _arm_failed_note(hass, entry) -> dict | None:
+    from homeassistant.components import persistent_notification
+
+    notes = persistent_notification._async_get_or_create_notifications(hass)
+    return notes.get(f"texecom_arm_failed_{entry.entry_id}")
+
+
+async def _make_zone_active(hass, fake, entry, number: int) -> None:
+    fake.set_zone(number, 1)
+    await wait_for(lambda: entry.runtime_data.zones[number].active)
+    await hass.async_block_till_done()
+
+
+async def test_away_is_refused_while_a_guard_zone_is_active(hass, fake):
+    entry = await setup_connect(hass, fake)
+    await _make_zone_active(hass, fake, entry, 3)  # the Lounge, a Guard zone
+    commands = len(fake.commands)
+    with pytest.raises(HomeAssistantError) as refused:
+        await call(hass, "alarm_arm_away")
+    assert refused.value.translation_key == "zone_active"
+    assert refused.value.translation_placeholders == {"zones": "Lounge is active"}
+    assert "Not armed: Lounge is active" in str(refused.value)
+    assert not [c for c in fake.commands[commands:] if c[0] == P.CMD_ARM_AREA]  # nothing sent to the panel
+    assert state(hass) == "disarmed"
+    note = _arm_failed_note(hass, entry)
+    assert note is not None and note["title"] == "Alarm not set"
+    assert "Lounge" in note["message"] and "Away" in note["message"]
+    # Once the room is clear (and the look-back has passed), the same arm works and the notice goes.
+    fake.set_zone(3, 0)
+    await wait_for(lambda: not entry.runtime_data.zones[3].active)
+    entry.runtime_data.zones[3].active_at = None
+    await call(hass, "alarm_arm_away")
+    await wait_for(lambda: state(hass) == "armed_away")
+    await wait_for(lambda: _arm_failed_note(hass, entry) is None)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_away_with_only_the_entry_exit_zone_active_arms(hass, fake):
+    entry = await setup_connect(hass, fake)
+    await _make_zone_active(hass, fake, entry, 2)  # the Hallway, Entry/Exit
+    await call(hass, "alarm_arm_away")
+    await wait_for(lambda: state(hass) == "armed_away")
+    assert _arm_failed_note(hass, entry) is None
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_night_is_not_checked(hass, fake):
+    entry = await setup_connect(hass, fake)
+    await _make_zone_active(hass, fake, entry, 3)
+    await call(hass, "alarm_arm_night")
+    await wait_for(lambda: state(hass) == "armed_night")
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_the_check_can_be_switched_off(hass, fake):
+    entry = await setup_connect(hass, fake, options={"refuse_arm_zone_active": False})
+    await _make_zone_active(hass, fake, entry, 3)
+    await call(hass, "alarm_arm_away")
+    await wait_for(lambda: state(hass) == "armed_away")
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_an_entry_with_no_stored_option_is_checked(hass, fake):
+    """Existing setups have no value stored: the check is on for them too."""
+    entry = await setup_connect(hass, fake)
+    assert "refuse_arm_zone_active" not in entry.options
+    await _make_zone_active(hass, fake, entry, 3)
+    with pytest.raises(HomeAssistantError):
+        await call(hass, "alarm_arm_away")
+    assert await hass.config_entries.async_unload(entry.entry_id)

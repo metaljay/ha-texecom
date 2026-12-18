@@ -8,12 +8,14 @@ import socket
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
 import _paths  # noqa: F401
 import pytest
 from fake_connect_panel import FAKE_USERS, FakeConnectPanel, load_diagnostics, user_record
 
+from custom_components.texecom import panel as panel_model
 from custom_components.texecom.connect import capture
 from custom_components.texecom.connect import protocol as P
 from custom_components.texecom.connect.client import (
@@ -36,7 +38,11 @@ from custom_components.texecom.panel import (
     PENDING,
     TRIGGERED,
     PanelError,
+    PanelZone,
+    TexecomPanel,
 )
+
+GUARD = 3  # Texecom zone type Guard
 
 FAST = Timing(command_timeout=0.3, command_attempts=2, keepalive=30, login_delay=0)
 
@@ -2059,3 +2065,113 @@ async def test_the_catch_up_reads_across_the_end_of_the_log_and_only_the_latest_
         assert reads == [P.encode_get_log_events(497, 3), P.encode_get_log_events(0, 3)]
     finally:
         await panel.stop()
+
+
+# ─── Zones that stop an Away arm (OI-36) ───────────────────────────────────
+
+
+class _BarePanel(TexecomPanel):
+    """The shared model with nothing connected, to test its own logic."""
+
+    async def start(self) -> None: ...
+
+    async def stop(self) -> None: ...
+
+    async def arm(self, area: int, mode: str) -> None: ...
+
+    async def disarm(self, area: int) -> None: ...
+
+
+def _set_clock(monkeypatch, clock: list[float]) -> None:
+    """Makes the shared model read its time from clock[0] (and nothing else's)."""
+    monkeypatch.setattr(panel_model, "time", SimpleNamespace(monotonic=lambda: clock[0]))
+
+
+def _guard_panel(monkeypatch, zones: list[PanelZone]) -> tuple[_BarePanel, list[float]]:
+    """A panel with these zones and a clock the test moves (monotonic seconds)."""
+    clock = [1000.0]
+    _set_clock(monkeypatch, clock)
+    panel = _BarePanel({})
+    panel.zones = {z.number: z for z in zones}
+    return panel, clock
+
+
+def _names(zones: list[PanelZone]) -> list[str]:
+    return [z.name for z in zones]
+
+
+def test_an_active_guard_zone_stops_an_away_arm(monkeypatch):
+    panel, _ = _guard_panel(monkeypatch, [PanelZone(1, "Lounge", GUARD, [1])])
+    assert panel.zones_stopping_away(1) == []  # nothing received yet: not known
+    panel.set_zone(1, "active")
+    assert _names(panel.zones_stopping_away(1)) == ["Lounge"]
+
+
+@pytest.mark.parametrize("zone_type", [1, 2, 4, 14])  # Entry/Exit 1 and 2, Guard Access, Exit Terminator
+def test_zones_on_the_way_out_do_not_stop_an_away_arm(monkeypatch, zone_type):
+    panel, _ = _guard_panel(monkeypatch, [PanelZone(1, "Door", zone_type, [1])])
+    panel.set_zone(1, "active")
+    assert panel.zones_stopping_away(1) == []
+
+
+def test_only_guard_zones_in_the_area_being_armed_stop_it(monkeypatch):
+    panel, _ = _guard_panel(
+        monkeypatch,
+        [PanelZone(1, "Lounge", GUARD, [1]), PanelZone(2, "Garage", GUARD, [2]), PanelZone(3, "Shared", GUARD, [1, 2])],
+    )
+    for number in (1, 2, 3):
+        panel.set_zone(number, "active")
+    assert _names(panel.zones_stopping_away(1)) == ["Lounge", "Shared"]
+    assert _names(panel.zones_stopping_away(2)) == ["Garage", "Shared"]
+    assert panel.zones_stopping_away(3) == []
+
+
+def test_bypassed_unknown_and_untyped_zones_do_not_stop_an_away_arm(monkeypatch):
+    panel, _ = _guard_panel(
+        monkeypatch,
+        [PanelZone(1, "Bypassed", GUARD, [1]), PanelZone(2, "Unknown", GUARD, [1]), PanelZone(3, "Untyped", None, [1])],
+    )
+    panel.set_zone(1, "active", bypassed=True)
+    panel.zones[2].state = "active"  # a state that was never received (known stays False)
+    panel.set_zone(3, "active")
+    assert panel.zones_stopping_away(1) == []
+
+
+def test_a_zone_that_was_active_a_moment_ago_still_stops_an_away_arm(monkeypatch):
+    panel, clock = _guard_panel(monkeypatch, [PanelZone(1, "Lounge", GUARD, [1])])
+    panel.set_zone(1, "active")
+    clock[0] += 8
+    panel.set_zone(1, "secure")  # secure at 8 s
+    clock[0] += 2
+    assert _names(panel.zones_stopping_away(1)) == ["Lounge"]  # 2 s ago
+    clock[0] += 8
+    assert panel.zones_stopping_away(1) == []  # 10 s ago
+    assert _names(panel.zones_stopping_away(1, now=clock[0] - 8)) == ["Lounge"]  # asked about an earlier moment
+
+
+def test_the_recording_of_someone_moving_in_the_lounge_is_caught(monkeypatch):
+    """2 Nov 2026: the Lounge PIR flipped active/secure about every second while
+    someone moved, and the panel set and then alarmed. Read at the last
+    *secure* alone, the zone looks quiet; the look-back catches it."""
+    recording = load_diagnostics(Path(__file__).parent / "diagnostics" / "real-elite24-armed-with-someone-moving.json")
+    panel = _BarePanel({})
+    panel.zones = {
+        z["number"]: PanelZone(z["number"], z["name"], z["panel_type"], z["areas"]) for z in recording["zones"]
+    }
+    clock = [0.0]
+    _set_clock(monkeypatch, clock)
+    start = datetime.fromisoformat(recording["recent_messages"][0]["at"])
+    lounge = []
+    for message in recording["recent_messages"]:
+        if message["raw"].split()[:2] != ["01", "02"]:
+            continue
+        clock[0] = (datetime.fromisoformat(message["at"]) - start).total_seconds()
+        raw = int(message["raw"].split()[2], 16)
+        if clock[0] > 9:  # the alarm began after this
+            break
+        panel.set_zone(2, "active" if raw & 1 else "secure")
+        lounge.append((clock[0], panel.zones[2].state))
+    assert [state for _, state in lounge] == ["secure", "active", "secure", "active", "secure"]
+    assert not panel.zones[2].active  # a single reading at the last message says "secure"...
+    assert _names(panel.zones_stopping_away(1, now=clock[0] + 0.05)) == ["Lounge"]  # ...the look-back does not
+    assert panel.zones_stopping_away(1, now=clock[0] + 6) == []  # someone who left a while ago doesn't block

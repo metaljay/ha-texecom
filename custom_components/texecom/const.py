@@ -56,6 +56,7 @@ CLOCK_DRIFT_LIMIT = 300  # seconds; more than this raises a Repairs notice (cloc
 CONF_USER_NAMES = "user_names"  # {"3": "Sam"}: names for keypad users
 CONF_NOTIFY_MAINS = "notify_mains"
 CONF_NOTIFY_TAMPER = "notify_tamper"
+CONF_REFUSE_ARM_ZONE_ACTIVE = "refuse_arm_zone_active"  # on unless switched off (Connect)
 
 # Options a running panel driver depends on: changing one reconnects to the
 # panel. Others (codes, names, notifications) apply straight away.

@@ -182,7 +182,11 @@
           "night_part_arm": "Night button",
           "home_part_arm": "Home button",
           "vacation_part_arm": "Vacation button",
-          "custom_bypass_part_arm": "Custom bypass button"
+          "custom_bypass_part_arm": "Custom bypass button",
+          "refuse_arm_zone_active": "Don't arm Away while a room sensor is active"
+        },
+        "data_description": {
+          "refuse_arm_zone_active": "Home Assistant refuses an Away arm while a room sensor (a Guard zone, such as a PIR) in that area is active or was a few seconds ago, and says which. Otherwise the panel accepts it and the alarm can go off just after it's set. Night, Home and the other part arms aren't checked. Changing this doesn't reconnect."
         }
       },
       "arm_modes_crestron": {
@@ -357,6 +361,9 @@
     },
     "not_connected": {
       "message": "Home Assistant isn't connected to the panel just now. It reconnects by itself, so try again in a minute. Panel connection, on the panel's device, shows the link."
+    },
+    "zone_active": {
+      "message": "Not armed: {zones}. Keep out of the sensor's view, then arm again."
     },
     "refused": {
       "message": "The panel refused. The keypad usually shows why, for example a fault, a tamper, or something that needs attention."

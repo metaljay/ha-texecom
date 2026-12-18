@@ -149,6 +149,21 @@ async def test_crestron_without_udl_is_sensors_only(hass, port):
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def test_crestron_away_is_never_checked_against_zones(hass, port, monkeypatch):
+    """Crestron has no zone types or areas, so an active zone never stops an arm."""
+    from unittest.mock import AsyncMock
+
+    fake, number = port
+    entry = await setup_crestron(hass, number)
+    fake.send('"Z0021')
+    await wait_for(lambda: hass.states.get("binary_sensor.texecom_zone_2").state == "on")
+    arm = AsyncMock()
+    monkeypatch.setattr(entry.runtime_data, "arm", arm)
+    await hass.services.async_call("alarm_control_panel", "alarm_arm_away", {"entity_id": ALARM}, blocking=True)
+    arm.assert_awaited_once_with(1, "away")
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
 POWER_SENSORS = [
     "sensor.texecom_panel_voltage",
     "sensor.texecom_battery_voltage",

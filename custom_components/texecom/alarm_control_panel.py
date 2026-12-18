@@ -15,8 +15,9 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
 from . import TexecomConfigEntry
-from .const import CONF_ALARM_CODE, CONF_CODE_ARM_REQUIRED, DOMAIN
+from .const import CONF_ALARM_CODE, CONF_CODE_ARM_REQUIRED, CONF_REFUSE_ARM_ZONE_ACTIVE, DOMAIN
 from .entity import TexecomEntity, child_device_info, nice_name
+from .notifications import notify_arm_refused, zones_phrase
 from .panel import PanelError, PanelNotConnected, PanelRefused, TexecomPanel
 from .users import with_user_name
 
@@ -94,6 +95,22 @@ class TexecomAreaPanel(TexecomEntity, AlarmControlPanelEntity):
         if code != self._code:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_code")
 
+    def _check_zones(self) -> None:
+        """Refuses an Away arm while a room sensor is active (or was a moment
+        ago): the panel would take it and the alarm would go off. Part arms
+        aren't checked: we can't tell which zones they leave out."""
+        if not self._entry.options.get(CONF_REFUSE_ARM_ZONE_ACTIVE, True):
+            return
+        zones = [nice_name(zone.name) for zone in self.panel.zones_stopping_away(self.number)]
+        if not zones:
+            return
+        notify_arm_refused(self.hass, self._entry, zones)
+        raise HomeAssistantError(
+            translation_domain=DOMAIN,
+            translation_key="zone_active",
+            translation_placeholders={"zones": zones_phrase(zones)},
+        )
+
     async def _run(self, request) -> None:
         try:
             await request
@@ -114,6 +131,7 @@ class TexecomAreaPanel(TexecomEntity, AlarmControlPanelEntity):
 
     async def async_alarm_arm_away(self, code: str | None = None) -> None:
         self._check_code(code, arming=True)
+        self._check_zones()
         await self._run(self.panel.arm(self.number, "away"))
 
     async def async_alarm_arm_home(self, code: str | None = None) -> None:

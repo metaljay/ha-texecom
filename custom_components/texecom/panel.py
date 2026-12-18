@@ -55,6 +55,17 @@ OFFLINE_GRACE = 180.0
 MAINS_FAULTS = {"AC Fail", "PSU AC Fail"}
 
 
+# The Texecom zone type that stops an Away arm while it is active: Guard, the
+# interior sensors (PIRs) that aren't on the way out. Entry/Exit (1, 2), Guard
+# Access (4) and Exit Terminator (14) are, as on the keypad; the 24-hour, PA,
+# fire and key types sound whether armed or not; Security, Custom and Auxiliary
+# (17, 19, 12) depend on the installer's setup, so they never block.
+ZONE_TYPE_GUARD = 3
+# A zone that was active this recently still counts: a person moving in view
+# of a PIR makes it flip between active and secure about every second.
+RECENT_ACTIVITY = 5.0
+
+
 # Kept in capitals when a panel name is title-cased ("HALL PIR" -> "Hall PIR").
 ACRONYMS = {"PIR", "PA", "CO", "CO2", "GSM", "UPS", "LED", "AC", "DC", "CCTV", "WC", "PSU", "UDL", "RF", "IR", "ATS"}
 
@@ -87,6 +98,7 @@ class PanelZone:
     state: str = "secure"  # secure | active | tamper | short
     bypassed: bool = False
     known: bool = False  # a state has been received since connecting
+    active_at: float | None = None  # monotonic time it was last seen active (while active: when it became so)
 
     @property
     def active(self) -> bool:
@@ -286,8 +298,25 @@ class TexecomPanel(ABC):
         new_bypassed = zone.bypassed if bypassed is None else bypassed
         if zone.known and zone.state == state and zone.bypassed == new_bypassed:
             return
+        if state == "active" or zone.state == "active":
+            zone.active_at = time.monotonic()  # became active, or has just stopped being so
         zone.state, zone.bypassed, zone.known = state, new_bypassed, True
         self.notify()
+
+    def zones_stopping_away(self, area: int, now: float | None = None) -> list[PanelZone]:
+        """The zones that should stop an Away arm of this area: Guard zones in
+        it that are active now or were within RECENT_ACTIVITY seconds, and
+        aren't bypassed. `now` is a monotonic time (default: the current one)."""
+        now = time.monotonic() if now is None else now
+        return [
+            zone
+            for zone in self.zones.values()
+            if zone.panel_type == ZONE_TYPE_GUARD
+            and area in zone.areas
+            and zone.known
+            and not zone.bypassed
+            and (zone.active or (zone.active_at is not None and now - zone.active_at <= RECENT_ACTIVITY))
+        ]
 
     # ─── Driver interface ───────────────────────────────────────────────────
 

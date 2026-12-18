@@ -74,6 +74,24 @@ def arm_failed_notifier(hass: HomeAssistant, entry: ConfigEntry) -> Callable[[di
     return arm_failed
 
 
+def zones_phrase(zones: list[str]) -> str:
+    """The zones as a phrase: Lounge is active; Lounge and Kitchen are active."""
+    names = zones[0] if len(zones) == 1 else f"{', '.join(zones[:-1])} and {zones[-1]}"
+    return f"{names} {'is' if len(zones) == 1 else 'are'} active"
+
+
+def notify_arm_refused(hass: HomeAssistant, entry: ConfigEntry, zones: list[str]) -> None:
+    """Home Assistant refused an Away arm because zones were active. Uses the
+    "Alarm not set" notification, so it goes once an area is armed."""
+    persistent_notification.async_create(
+        hass,
+        f"**{zones_phrase(zones)}**, so the alarm wasn't set to Away. Keep out of the sensor's view, "
+        "then arm again. You can switch this check off in the integration's options (Arm buttons).",
+        title="Alarm not set",
+        notification_id=f"{DOMAIN}_arm_failed_{entry.entry_id}",
+    )
+
+
 def dismiss_when_armed(hass: HomeAssistant, entry: ConfigEntry, panel: TexecomPanel) -> Callable[[], None]:
     """Removes the notification once an area that didn't arm is armed: the
     areas the panel named in its arm_failed events, or any area if it named

@@ -69,6 +69,7 @@ async def test_the_menu_for_crestron(hass):
     assert result["menu_options"] == ["arm_modes", "alarm_code", "user_names", "status_poll", "readings", "dashboard"]
     result = await hass.config_entries.options.async_configure(result["flow_id"], {"next_step_id": "arm_modes"})
     assert result["step_id"] == "arm_modes_crestron"  # with "when armed at the keypad, show as"
+    assert "refuse_arm_zone_active" not in [str(k) for k in result["data_schema"].schema]  # Connect only
     result = await options(hass, entry, "status_poll", status_poll=120)
     assert result["type"] is FlowResultType.CREATE_ENTRY
     assert entry.options == {"night_part_arm": 1, "home_part_arm": 0, "status_poll": 120}
@@ -112,6 +113,7 @@ async def test_vacation_and_custom_bypass_buttons_in_options(hass, fake):
         "home_part_arm",
         "vacation_part_arm",
         "custom_bypass_part_arm",
+        "refuse_arm_zone_active",
     ]
     result = await options(hass, entry, "arm_modes", night_part_arm="1", vacation_part_arm="1")
     assert result["errors"] == {"base": "same_part_arm"}
@@ -129,6 +131,25 @@ async def test_vacation_and_custom_bypass_buttons_in_options(hass, fake):
     await settle(hass)
     await wait_for(lambda: entry.runtime_data.connected)
     assert hass.states.get(ALARM).attributes["supported_features"] == 2 | 4 | 16 | 32
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_the_zone_check_switch_saves_without_reconnecting(hass, fake):
+    buttons = {"night_part_arm": 1, "home_part_arm": 0, "vacation_part_arm": 0, "custom_bypass_part_arm": 0}
+    entry = await setup_connect(hass, fake, options=buttons)
+    result = await open_options(hass, entry, "arm_modes")
+    assert result["data_schema"]({})["refuse_arm_zone_active"] is True  # on unless switched off
+    connections = fake.connections
+    result = await options(
+        hass, entry, "arm_modes", night_part_arm="1", home_part_arm="0", refuse_arm_zone_active=False
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert entry.options["refuse_arm_zone_active"] is False
+    assert entry.options["night_part_arm"] == 1  # the buttons are kept
+    await settle(hass)
+    assert fake.connections == connections  # nothing reloaded
+    result = await open_options(hass, entry, "arm_modes")
+    assert result["data_schema"]({})["refuse_arm_zone_active"] is False
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
