@@ -2150,9 +2150,11 @@ def test_a_zone_that_was_active_a_moment_ago_still_stops_an_away_arm(monkeypatch
 
 
 def test_the_recording_of_someone_moving_in_the_lounge_is_caught(monkeypatch):
-    """2 Nov 2026: the Lounge PIR flipped active/secure about every second while
-    someone moved, and the panel set and then alarmed. Read at the last
-    *secure* alone, the zone looks quiet; the look-back catches it."""
+    """In the 2 Nov 2026 recording the Lounge PIR flips active/secure about every
+    second while someone moves. A single reading at a *secure* message looks
+    quiet; the 5 s look-back still catches a PIR cycling like this. (The
+    recording starts after the arm was pressed, so this doesn't claim that
+    arm would have been refused.)"""
     recording = load_diagnostics(Path(__file__).parent / "diagnostics" / "real-elite24-armed-with-someone-moving.json")
     panel = _BarePanel({})
     panel.zones = {

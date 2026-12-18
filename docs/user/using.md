@@ -32,12 +32,11 @@ Home Assistant's own **Overview** picks the alarm up as well: its **Security** s
 - **Switching mode** (for example Night to Away) shows *Arming* while the panel switches over; you won't see *Disarmed* in between, so automations that run on disarming don't fire.
 - **Which mode it's arming to:** while it shows *Arming*, the alarm's `arming_to` attribute says what it'll be (`armed_away`, `armed_night`, `armed_home`…), whether it was armed here or at a keypad. It's empty the rest of the time, and when the panel doesn't say (with [Crestron](crestron.md), it's only there when Home Assistant armed it).
 
-
 ### Arming Away while a room sensor is active
 
-With Texecom Connect, Home Assistant refuses an **Away** arm (from the dashboard, Apple Home or an automation) while a **Guard** zone in that area, such as a room's PIR, is active or was a few seconds ago. It says which, for example *Not armed: Lounge is active*, and shows the **Alarm not set** notification, because Apple Home can't show the reason. Without this, the panel accepts the arm and the alarm can go off just after it's set (a PIR sees someone moving). Keep out of the sensor's view and arm again.
+With Texecom Connect, Home Assistant refuses an **Away** arm (from the dashboard, Apple Home or an automation) while a **Guard** zone in that area, such as a room's PIR, is active or was a few seconds ago. It says which, for example *Not armed: Lounge is active*, and shows the **Alarm not set** notification, because Apple Home can't show the reason. Without this, the panel accepts the arm and the alarm can go off just after it's set (a PIR sees someone moving). Keep out of the sensor's view and arm again. It checks when you press Away; moving in front of a sensor during the exit time can still set the alarm off, as before.
 
-- Zones on the way out (**Entry/Exit** and **Guard Access** types) never stop an arm, and neither does a bypassed zone.
+- Only **Guard** zones (room sensors such as PIRs) are checked. **Entry/Exit**, **Guard Access** and **Exit Terminator** zones never stop an arm, and neither does a bypassed zone.
 - **Night, Home, Vacation and Custom bypass aren't checked.** Home Assistant can't tell which zones a part arm leaves out.
 - [Crestron](crestron.md) isn't checked either: it doesn't report zone types or areas.
 - To switch it off: **Configure → Arm buttons → Don't arm Away while a room sensor is active**. It doesn't reconnect to the panel.
