@@ -301,8 +301,8 @@ def decode_area_flags(
     sounding while disarmed (a 24-hour zone); the flags can't tell which.
 
     An exit delay (Exit or Part Arming set, Armed clear) is "in exit" whatever
-    Alarm (0) says: a remote disarm leaves the memory set through the next
-    arm (#67). `latched` are the areas known to hold memory of an alarm that's
+    Alarm (0) says, unless a sounder flag is set: a remote disarm leaves the
+    memory set through the next arm (#67). `latched` are the areas known to hold memory of an alarm that's
     over: for them Alarm (0) is ignored unless a sounder flag is set, and they
     decode as if it were clear (in entry, armed, part armed, disarmed)."""
     latched = set(latched)
@@ -325,17 +325,17 @@ def decode_area_flags(
     result: dict[int, tuple[str, int | None]] = {}
     for area in areas:
         exiting = (is_set(FLAG_EXIT, area) or is_set(FLAG_PART_ARMING, area)) and not is_set(FLAG_ARMED, area)
-        alarm = is_set(FLAG_ALARM, area)
-        if alarm and area in latched and not any(is_set(f, area) for f in SOUNDING_FLAGS):
-            alarm = False
-        if exiting and is_set(FLAG_ALARM, area):
-            alarm = False  # memory left by an earlier alarm, not a new one (#67)
+        sounding = any(is_set(f, area) for f in SOUNDING_FLAGS)
+        # Alarm (0) with no sounder, in an exit delay or in an area known to
+        # hold memory, is memory left by an earlier alarm, not a new one (#67).
+        alarm = is_set(FLAG_ALARM, area) and (sounding or not (exiting or area in latched))
         if alarm:
             # Alarm (0) is an alarm only while the area is set: some panels
             # keep it after the disarm as alarm memory (an Elite 48 on
             # V4.02.01, an Elite 88 on V6.06.03, #63), so a reconnect hours
-            # later showed a disarmed area in alarm.
-            set_now = any(is_set(f, area) for f in set_flags)
+            # later showed a disarmed area in alarm. An exit delay with a
+            # sounder on counts as set.
+            set_now = exiting or any(is_set(f, area) for f in set_flags)
             result[area] = ("in alarm" if set_now else "alarm memory", None)
         elif is_set(FLAG_ENTRY, area) or is_set(FLAG_SECOND_ENTRY, area):
             result[area] = ("in entry", None)

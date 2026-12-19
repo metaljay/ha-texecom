@@ -854,6 +854,9 @@ def test_alarm_memory_from_an_earlier_alarm_isnt_a_new_alarm():
     assert decode(P.FLAG_ALARM, P.FLAG_EXIT) == ("in exit", None)
     assert decode(P.FLAG_ALARM, P.FLAG_EXIT, P.FLAG_PART_ARMING, P.FLAG_PART_ARM_2) == ("in exit", 2)
     assert decode(P.FLAG_ALARM, P.FLAG_EXIT, P.FLAG_FULL_ARMED_EXIT) == ("in exit", 0)
+    # ...unless a sounder is on: then it's an alarm during the exit delay.
+    assert decode(P.FLAG_ALARM, P.FLAG_EXIT, 28) == ("in alarm", None)
+    assert decode(P.FLAG_ALARM, P.FLAG_EXIT, 28, latched=True) == ("in alarm", None)
     part = (P.FLAG_ALARM, P.FLAG_ARMED, P.FLAG_PART_ARMED, P.FLAG_PART_ARM_2)
     assert decode(*part, latched=True) == ("part armed", 2)
     assert decode(*part, 28, latched=True) == ("in alarm", None)  # a sounder: a new alarm
