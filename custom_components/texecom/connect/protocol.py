@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import re
 import struct
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -290,13 +290,22 @@ def decode_zone_state(bits: int) -> ZoneState:
     )
 
 
-def decode_area_flags(flags: bytes, areas: list[int], panel_zones: int | None) -> dict[int, tuple[str, int | None]]:
+def decode_area_flags(
+    flags: bytes, areas: list[int], panel_zones: int | None, latched: Iterable[int] = ()
+) -> dict[int, tuple[str, int | None]]:
     """Each area's (state, part_arm) from a GET_AREA_FLAGS reply starting at flag 0.
 
     In an exit delay, part_arm is what the area is arming to: 1-3 a part
     arm, 0 a full arm, None if the flags don't say (yet). "alarm memory" is
     Alarm (0) in an area that isn't set: an alarm that's over, or one
-    sounding while disarmed (a 24-hour zone); the flags can't tell which."""
+    sounding while disarmed (a 24-hour zone); the flags can't tell which.
+
+    An exit delay (Exit or Part Arming set, Armed clear) is "in exit" whatever
+    Alarm (0) says: a remote disarm leaves the memory set through the next
+    arm (#67). `latched` are the areas known to hold memory of an alarm that's
+    over: for them Alarm (0) is ignored unless a sounder flag is set, and they
+    decode as if it were clear (in entry, armed, part armed, disarmed)."""
+    latched = set(latched)
     size = area_bytes(panel_zones)
 
     def is_set(flag: int, area: int) -> bool:
@@ -315,7 +324,13 @@ def decode_area_flags(flags: bytes, areas: list[int], panel_zones: int | None) -
     set_flags = (FLAG_ARMED, FLAG_FULL_ARMED, FLAG_PART_ARMED, FLAG_FORCE_ARMED, FLAG_ENTRY, FLAG_SECOND_ENTRY)
     result: dict[int, tuple[str, int | None]] = {}
     for area in areas:
-        if is_set(FLAG_ALARM, area):
+        exiting = (is_set(FLAG_EXIT, area) or is_set(FLAG_PART_ARMING, area)) and not is_set(FLAG_ARMED, area)
+        alarm = is_set(FLAG_ALARM, area)
+        if alarm and area in latched and not any(is_set(f, area) for f in SOUNDING_FLAGS):
+            alarm = False
+        if exiting and is_set(FLAG_ALARM, area):
+            alarm = False  # memory left by an earlier alarm, not a new one (#67)
+        if alarm:
             # Alarm (0) is an alarm only while the area is set: some panels
             # keep it after the disarm as alarm memory (an Elite 48 on
             # V4.02.01, an Elite 88 on V6.06.03, #63), so a reconnect hours
@@ -324,7 +339,7 @@ def decode_area_flags(flags: bytes, areas: list[int], panel_zones: int | None) -
             result[area] = ("in alarm" if set_now else "alarm memory", None)
         elif is_set(FLAG_ENTRY, area) or is_set(FLAG_SECOND_ENTRY, area):
             result[area] = ("in entry", None)
-        elif (is_set(FLAG_EXIT, area) or is_set(FLAG_PART_ARMING, area)) and not is_set(FLAG_ARMED, area):
+        elif exiting:
             # Without this, a re-read during the exit delay would say "disarmed".
             # Armed (21) is clear until the exit delay ends; after it, a real
             # panel left Exit set for a moment after a full arm, and Part Arming

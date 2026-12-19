@@ -138,9 +138,10 @@ class FakeConnectPanel:
         # A real panel kept Part Arming set while armed with a part arm that
         # has nothing programmed (Premier Elite 24, V6.05.03, 14 Oct 2026).
         self.sticky_part_arming = False
-        # Area flag 0 (Alarm) left set after an alarm is disarmed, until the
-        # next arm: alarm memory, as on an Elite 48 (V4.02.01) and an Elite 88
-        # (V6.06.03, #63). The owner's Elite 24 never set flag 0.
+        # Area flag 0 (Alarm) left set after an alarm is disarmed, through
+        # later arms and disarms, until a code is entered at a keypad (the
+        # "code" command): alarm memory, as on an Elite 48 (V4.02.01) and an
+        # Elite 88 (V6.06.03, #63, #67). The owner's Elite 24 never set flag 0.
         self.alarm_memory = False
         self._alarm_memory_areas: set[int] = set()
         self._armed_alarms: set[int] = set()  # alarms in areas that were set (Armed, 21, stays set)
@@ -295,8 +296,6 @@ class FakeConnectPanel:
             self._flags_before[area] = (self.area_states[area], self.part_arms[area], until)
         if self.alarm_memory and self.area_states[area] == 5 and state == 0:
             self._alarm_memory_areas.add(area)
-        elif state in (1, 3, 4):
-            self._alarm_memory_areas.discard(area)
         if state == 5 and self.area_states[area] != 5:
             if self.area_states[area] in (2, 3, 4):
                 self._armed_alarms.add(area)
@@ -563,7 +562,9 @@ COMMANDS = """Commands, one per line:
   aux open|closed                    a detector's cover (Auxiliary Tamper, the shared circuit), the same
   lid|aux open unlogged              the same, but the panel doesn't log it (seen once on a real panel)
   memory on|off                      alarm memory: flag 0 (Alarm) stays set after an alarm is disarmed,
-                                     until the next arm (an Elite 88 on V6.06.03, #63)
+                                     (through later arms too) until a code is entered (an Elite 88 on
+                                     V6.06.03, #63, #67)
+  code                               a code is entered at a keypad: clears the alarm memory
   sounders on|off                    while an alarm sounds, flag 0 is clear and the sounder flags (28, 30,
                                      44, 62) are set instead (an Elite 48 on V4.02.01, #64)
   armfail N                          arming failed: zone N was active when the exit time ended
@@ -631,6 +632,8 @@ def run_command(panel: FakeConnectPanel, line: str) -> str:
                 panel.alarm_memory = switch == "on"
                 if not panel.alarm_memory:
                     panel._alarm_memory_areas.clear()
+            case ["code"]:
+                panel._alarm_memory_areas.clear()
             case ["sounders", "on" | "off" as switch]:
                 panel.sounder_flags = switch == "on"
             case ["armfail", n]:

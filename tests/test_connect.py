@@ -840,6 +840,134 @@ async def test_the_simulated_panel_can_show_both_quirks(fake):
         await panel.stop()
 
 
+def test_alarm_memory_from_an_earlier_alarm_isnt_a_new_alarm():
+    """#67: after a remote disarm the panel keeps Alarm (0) set through the
+    next arm, so the decoder needs to be told which areas hold old memory."""
+
+    def decode(*names: int, latched: bool = False) -> tuple[str, int | None]:
+        flags = bytearray(72)
+        for flag in names:
+            flags[flag] = 1
+        return P.decode_area_flags(bytes(flags), [1], 24, latched=(1,) if latched else ())[1]
+
+    # An exit delay is an exit delay whatever Alarm (0) says (not latched too).
+    assert decode(P.FLAG_ALARM, P.FLAG_EXIT) == ("in exit", None)
+    assert decode(P.FLAG_ALARM, P.FLAG_EXIT, P.FLAG_PART_ARMING, P.FLAG_PART_ARM_2) == ("in exit", 2)
+    assert decode(P.FLAG_ALARM, P.FLAG_EXIT, P.FLAG_FULL_ARMED_EXIT) == ("in exit", 0)
+    part = (P.FLAG_ALARM, P.FLAG_ARMED, P.FLAG_PART_ARMED, P.FLAG_PART_ARM_2)
+    assert decode(*part, latched=True) == ("part armed", 2)
+    assert decode(*part, 28, latched=True) == ("in alarm", None)  # a sounder: a new alarm
+    assert decode(P.FLAG_ALARM, P.FLAG_ARMED, P.FLAG_ENTRY, latched=True) == ("in entry", None)
+    assert decode(P.FLAG_ALARM, P.FLAG_ARMED, P.FLAG_FULL_ARMED, latched=True) == ("armed", None)
+    assert decode(P.FLAG_ALARM, 16, latched=True) == ("disarmed", None)
+    # Not latched: as before (#63).
+    assert decode(*part) == ("in alarm", None)
+    assert decode(P.FLAG_ALARM, P.FLAG_ARMED, P.FLAG_ENTRY) == ("in alarm", None)
+    assert decode(P.FLAG_ALARM, 16) == ("alarm memory", None)
+
+
+async def test_a_remote_disarm_leaves_memory_that_isnt_a_new_alarm(fake):
+    """#67: alarm, disarm from Home Assistant, re-arm. The panel keeps flag 0
+    set all through (until a code is entered at a keypad), and the area must
+    never show Triggered, nor Disarmed during the exit time."""
+    from fake_connect_panel import run_command
+
+    panel = await make_panel(fake)
+
+    async def reread(times: int = 3) -> None:
+        for _ in range(times):
+            await panel.refresh_areas()
+            await asyncio.sleep(0.02)
+
+    try:
+        run_command(fake, "memory on")
+        fake.set_area(4, part_arm=2)
+        await wait_for(lambda: panel.areas[1].state != DISARMED)
+        assert panel.areas[1].alarm_memory is False
+        fake.set_area(5)
+        await wait_for(lambda: panel.areas[1].state == TRIGGERED)
+        await reread()
+        assert panel.areas[1].state == TRIGGERED and panel.areas[1].alarm_memory is False
+        await panel.disarm(1)
+        await wait_for(lambda: panel.areas[1].state == DISARMED)
+        await reread()
+        assert panel.areas[1].state == DISARMED and panel.areas[1].alarm_memory is True
+        fake.set_area(1, part_arm=2)  # the exit delay
+        await wait_for(lambda: panel.areas[1].state == ARMING)
+        for _ in range(4):
+            await reread(1)
+            assert panel.areas[1].state == ARMING
+        fake.set_area(4, part_arm=2)
+        await wait_for(lambda: panel.areas[1].state != ARMING)
+        for _ in range(4):
+            await reread(1)
+            assert panel.areas[1].state in panel_model.ARMED_STATES
+            assert panel.areas[1].state != TRIGGERED
+        assert panel.areas[1].alarm_memory is True
+        run_command(fake, "code")
+        await reread()
+        assert panel.areas[1].alarm_memory is False
+        assert panel.areas[1].state != TRIGGERED
+    finally:
+        await panel.stop()
+
+
+@pytest.mark.parametrize("sounders", ["off", "on"])
+async def test_a_new_alarm_still_shows_while_memory_is_latched(fake, sounders):
+    """#67: with old memory latched, a real new alarm (the panel's own "in
+    alarm" message, with or without sounder flags) shows and stays shown."""
+    from fake_connect_panel import run_command
+
+    run_command(fake, "memory on")
+    run_command(fake, f"sounders {sounders}")
+    panel = await make_panel(fake)
+    try:
+        fake.set_area(3)
+        await wait_for(lambda: panel.areas[1].state == ARMED_AWAY)
+        fake.set_area(5)
+        await wait_for(lambda: panel.areas[1].state == TRIGGERED)
+        fake.set_area(0)
+        await wait_for(lambda: panel.areas[1].state == DISARMED)
+        await panel.refresh_areas()
+        assert panel.areas[1].alarm_memory is True
+        fake.set_area(3)
+        await wait_for(lambda: panel.areas[1].state == ARMED_AWAY)
+        await panel.refresh_areas()
+        assert panel.areas[1].state == ARMED_AWAY  # old memory
+        fake.set_area(5)  # a new alarm
+        await wait_for(lambda: panel.areas[1].state == TRIGGERED)
+        for _ in range(3):
+            await panel.refresh_areas()
+            assert panel.areas[1].state == TRIGGERED
+    finally:
+        await panel.stop()
+
+
+async def test_entry_delay_with_memory_latched_is_pending(fake):
+    """#67: walking in while old memory is latched is an entry delay, not an alarm."""
+    from fake_connect_panel import run_command
+
+    panel = await make_panel(fake)
+    try:
+        run_command(fake, "memory on")
+        fake.set_area(3)
+        fake.set_area(5)
+        await wait_for(lambda: panel.areas[1].state == TRIGGERED)
+        fake.set_area(0)
+        await wait_for(lambda: panel.areas[1].state == DISARMED)
+        await panel.refresh_areas()
+        fake.set_area(3)
+        await wait_for(lambda: panel.areas[1].state == ARMED_AWAY)
+        await panel.refresh_areas()
+        fake.set_area(2)  # entry delay
+        await wait_for(lambda: panel.areas[1].state == PENDING)
+        for _ in range(3):
+            await panel.refresh_areas()
+            assert panel.areas[1].state == PENDING
+    finally:
+        await panel.stop()
+
+
 async def test_alarm_memory_still_corrects_a_missed_disarm(fake):
     """An armed area whose "disarmed" message was missed: a re-read showing
     only alarm memory (flag 0, no Armed flag) means it's disarmed now."""

@@ -118,6 +118,7 @@ class PanelArea:
     changed_by: str | None = None
     known: bool = False
     ready: bool | None = None  # ready to arm, as the panel says (None: it doesn't say)
+    alarm_memory: bool = False  # the panel still holds memory of an alarm that's over (a code at a keypad clears it)
     arming_to: str | None = None  # while arming, the armed state it'll be (e.g. ARMED_NIGHT), when known
 
 

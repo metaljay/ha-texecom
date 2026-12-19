@@ -122,6 +122,7 @@ class ConnectPanel(RediscoveryMixin, EventsMixin, ConditionsMixin, ClockMixin, T
         self._display_handle: asyncio.TimerHandle | None = None
         self._display_soon_at = float("-inf")  # when the keypad was last read for _read_display_soon
         self._alarm_at = float("-inf")  # when an area was last in alarm
+        self._memory_latched: set[int] = set()  # areas holding memory of an alarm that's over (#67)
         self._disarmed_at: dict[int, float] = {}  # area -> when the panel last announced its disarm
         self._exit_reads: dict[int, int] = {}  # area -> re-reads left to learn what it's arming to
         self._last_cause_at = float("-inf")  # when a tamper, zone alarm or failed arm was last reported
@@ -241,6 +242,8 @@ class ConnectPanel(RediscoveryMixin, EventsMixin, ConditionsMixin, ClockMixin, T
             finally:
                 await client.close()
                 self.set_connected(False)
+                self._memory_latched.clear()  # not known any more: read afresh on the next connection
+                self._publish_alarm_memory()
                 self._battery_readings = 0  # a reading from a dropped session doesn't count towards mains off
             if self._stopped:
                 break
@@ -277,12 +280,37 @@ class ConnectPanel(RediscoveryMixin, EventsMixin, ConditionsMixin, ClockMixin, T
     async def refresh_areas(self) -> None:
         if not self.areas or not self.client:
             return
-        states = await self.client.area_states(list(self.areas), self.panel_zones)
+        states = await self.client.area_states(list(self.areas), self.panel_zones, self._memory_latched)
         for number, (state, part_arm) in states.items():
             self._apply_area(number, state, part_arm, from_flags=True)
+        self._track_alarm_memory()
         self._log_area_flags()
         self._update_ready()
         self._check_internal_alarm()
+
+    def _track_alarm_memory(self) -> None:
+        """Alarm (0) still set once an area is disarmed or arming is memory of
+        an alarm that's over; it stays until a code is entered at a keypad, so
+        it isn't a new alarm when the area is armed again (#67)."""
+        flags = self.client.last_area_flags if self.client else None
+        if not flags:
+            return
+        for number, area in self.areas.items():
+            if P.FLAG_ALARM not in P.area_flags_set(flags, number, self.panel_zones):
+                self._memory_latched.discard(number)
+            elif area.state in (DISARMED, ARMING):
+                self._memory_latched.add(number)
+        self._publish_alarm_memory()
+
+    def _publish_alarm_memory(self) -> None:
+        changed = False
+        for number, area in self.areas.items():
+            latched = number in self._memory_latched
+            if area.alarm_memory != latched:
+                area.alarm_memory = latched
+                changed = True
+        if changed:
+            self.notify()
 
     def _update_ready(self) -> None:
         flags = self.client.last_area_flags if self.client else None
@@ -388,6 +416,11 @@ class ConnectPanel(RediscoveryMixin, EventsMixin, ConditionsMixin, ClockMixin, T
             self._log.debug("Connect: area %s: flags say %s but the sounders are on; still in alarm", number, state)
             self._alarm_at = time.monotonic()
             return
+        if state == "in alarm" and not from_flags and number in self._memory_latched:
+            # The panel itself says this is an alarm: it's a new one, so old
+            # memory no longer explains Alarm (0) (#67).
+            self._memory_latched.discard(number)
+            self._publish_alarm_memory()
         if state == "in alarm" or area.state == TRIGGERED:
             self._alarm_at = time.monotonic()
         if state in ("in entry", "armed", "part armed", "in alarm") and number in self._switch_disarmed:

@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -348,7 +348,9 @@ class ConnectClient:
                 states[start + i] = P.decode_zone_state(data[i])
         return states
 
-    async def area_states(self, areas: list[int], panel_zones: int) -> dict[int, tuple[str, int | None]]:
+    async def area_states(
+        self, areas: list[int], panel_zones: int, latched: Iterable[int] = ()
+    ) -> dict[int, tuple[str, int | None]]:
         """Current (state, part_arm) of the given areas.
 
         One bulk read where the panel supports it (Elite 24, V6.05.03: 72
@@ -363,7 +365,7 @@ class ConnectClient:
             if len(flags) == count * size:
                 self._bulk_flag_failures = 0
                 self.last_area_flags = flags
-                return P.decode_area_flags(flags, areas, panel_zones)
+                return P.decode_area_flags(flags, areas, panel_zones, latched)
             # A NAK can be transient, so only give up after repeated failures.
             self._bulk_flag_failures += 1
             what = "panel replied NAK" if P.is_nak(flags) else f"got {len(flags)} of {count * size} bytes"
@@ -390,7 +392,7 @@ class ConnectClient:
                 raise PanelBusyError(f"area flag {flag}: reply {bitmap.hex()} looks like a NAK")
             buf[flag * size : flag * size + size] = bitmap
         self.last_area_flags = bytes(buf)
-        return P.decode_area_flags(bytes(buf), areas, panel_zones)
+        return P.decode_area_flags(bytes(buf), areas, panel_zones, latched)
 
     # ─── Arm / disarm (adapted from texecom2mqtt, MIT) ──────────────────────
 

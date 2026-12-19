@@ -136,6 +136,32 @@ async def test_alarm_memory_doesnt_blame_a_zone_for_a_later_alarm(hass, fake):
     assert await hass.config_entries.async_unload(entry.entry_id)
 
 
+async def test_alarm_memory_attribute_follows_the_keypad_code(hass, fake):
+    """#67: after an alarm is disarmed remotely, the alarm says its memory is
+    still set until a code is entered at a keypad."""
+    entry = await setup_connect(hass, fake)
+    assert hass.states.get(ALARM).attributes["alarm_memory"] is False
+    fake.alarm_memory = True
+    fake.set_area(3)
+    await wait_for(lambda: state(hass) == "armed_away")
+    fake.set_area(5)
+    await wait_for(lambda: state(hass) == "triggered")
+    assert hass.states.get(ALARM).attributes["alarm_memory"] is False
+    await call(hass, "alarm_disarm")
+    await wait_for(lambda: state(hass) == "disarmed")
+    await wait_for(lambda: hass.states.get(ALARM).attributes["alarm_memory"] is True)
+    fake.set_area(3)
+    await wait_for(lambda: state(hass) == "armed_away")
+    assert hass.states.get(ALARM).attributes["alarm_memory"] is True
+    from fake_connect_panel import run_command
+
+    run_command(fake, "code")
+    await entry.runtime_data.refresh_areas()
+    await wait_for(lambda: hass.states.get(ALARM).attributes["alarm_memory"] is False)
+    assert state(hass) == "armed_away"
+    assert await hass.config_entries.async_unload(entry.entry_id)
+
+
 async def test_unavailable_until_the_panel_says_its_state(hass, fake):
     """Connected, but the area's state not read yet (a moment after each
     start): unavailable, so the activity list never shows "Unknown"."""
