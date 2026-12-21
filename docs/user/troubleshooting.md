@@ -35,6 +35,8 @@
 | **A zone your installer removed is still listed** | Once Home Assistant has read the zones again (**Configure → Read zones and areas again**), open the old zone's device and use **⋮ → Delete** |
 | **A zone shows the wrong icon or wording** | Open it, then **⚙️ Settings → Show as** |
 | **The alarm takes about a minute to come back after restarting Home Assistant** | Normal: the SmartCom waits a while before it lets a new connection in |
+| **`alarm_memory` stays on after you enter your code at the keypad** | Enter the code again. On the panel this was reported from (an Elite 88), the first entry shows the alerts and the second clears them, and the attribute goes off a few seconds after the second. See [The alarm](using.md#the-alarm) |
+| **The Texecom app's arming and disarming notifications stopped, then all arrive at once** | Home Assistant is holding the SmartCom's one connection: see [Known limits](#known-limits). Alarm notifications should still get through |
 | **Keypad says "System Alerts!" after an alarm** | The panel wants the alarm acknowledged at the keypad. On some panels this needs the engineer code |
 
 ## The panel clock is wrong
@@ -113,6 +115,7 @@ Your panel has something Home Assistant doesn't show yet (wireless detectors, te
 What the panel does and doesn't tell Home Assistant, found by testing on a real Premier Elite 24 (V6.05.03):
 
 - **One connection at a time.** The SmartCom serves Home Assistant *or* the Texecom app (or Homebridge, texecom2mqtt). It also refuses a new connection for up to about a minute after the last one closed, so after Home Assistant restarts the alarm can take a minute to come back.
+- **The Texecom app's other notifications wait.** With Home Assistant connected through a SmartCom, the app's notifications (arming, disarming and so on) can be held until Home Assistant lets go of the connection, for example when it restarts, and then arrive all at once (reported on an Elite 64 with SmartCom firmware 04.06.01, [#68](https://github.com/metaljay/ha-texecom/discussions/68)). Alarm notifications should still get through, because the SmartCom drops Home Assistant to report an alarm (see the next point). To have both, leave the SmartCom to the app and connect Home Assistant through a **ComIP** on a spare COM port, set up as Texecom Connect.
 - **After an alarm** the SmartCom drops Home Assistant for about 2 minutes to send its own report (on one panel, just after the disarm). Entities keep their last state for up to 3 minutes; Home Assistant reconnects and catches up by itself. If your SmartCom also reports to a monitoring centre, consider a second module (a ComIP) for Home Assistant.
 - **Mains coming back** isn't reported by the panel, only the failure. Home Assistant reads the panel's power every 30 seconds instead, so *Mains power* turns back on within half a minute.
 - **Which detector was tampered with** usually isn't known: most installs wire every detector's tamper switch to one shared circuit, which the panel reports as *Auxiliary Tamper*.
