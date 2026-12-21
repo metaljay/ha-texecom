@@ -50,8 +50,8 @@ pip install pytest pytest-asyncio ruff "pyserial-asyncio-fast>=0.11"
 ruff check . && ruff format --check .
 pytest tests --ignore=tests/ha
 
-# Python 3.14, separate environment: the Home Assistant tests
-pip install "pytest-homeassistant-custom-component==0.13.373" "pyserial-asyncio-fast>=0.11"
+# Python 3.14, separate environment: the Home Assistant tests (-c: the library versions Home Assistant 2026.10.2 ships with)
+pip install -c https://raw.githubusercontent.com/home-assistant/core/2026.10.2/homeassistant/package_constraints.txt "pytest-homeassistant-custom-component==0.13.373" "pyserial-asyncio-fast>=0.11"
 pytest tests/ha
 ```
 

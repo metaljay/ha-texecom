@@ -148,7 +148,7 @@ This is a [contract](architecture.md#the-contracts): people's saved setups must 
 
 ### Keep up with a new Home Assistant release
 
-1. Update `pytest-homeassistant-custom-component` in `.github/workflows/validate.yml` (and the README's development notes) to the version for the new release.
+1. Update `pytest-homeassistant-custom-component` and the Home Assistant version in the `package_constraints.txt` address beside it, in `.github/workflows/validate.yml`, `AGENTS.md` and `testing.md`, to the new release.
 2. Run the Home Assistant tests; fix any failures and any new deprecation warnings.
 3. If you start using something only newer releases have, raise `homeassistant` in `hacs.json`.
 

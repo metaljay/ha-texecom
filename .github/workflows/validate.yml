@@ -55,7 +55,8 @@ jobs:
         with:
           python-version: "3.14"
       # Pinned to the Home Assistant release it was tested on (2026.10.2).
-      - run: pip install "pytest-homeassistant-custom-component==0.13.373" "pyserial-asyncio-fast>=0.11"
+      # -c: the library versions that release ships with. Without it pip takes the newest of each, a mix no real install has.
+      - run: pip install -c https://raw.githubusercontent.com/home-assistant/core/2026.10.2/homeassistant/package_constraints.txt "pytest-homeassistant-custom-component==0.13.373" "pyserial-asyncio-fast>=0.11"
       - run: pytest -q tests/ha
 
   ha-tests-oldest:
@@ -83,13 +84,17 @@ jobs:
           python-version: "3.14"
       - name: Install the newest Home Assistant
         run: |
-          pip install --upgrade pytest-homeassistant-custom-component "pyserial-asyncio-fast>=0.11"
+          # First the test kit alone, to learn which Home Assistant it brings.
+          pip install --no-deps pytest-homeassistant-custom-component
           newest=$(curl -fsS https://pypi.org/pypi/pytest-homeassistant-custom-component/json | jq -r .info.version)
           installed=$(pip show pytest-homeassistant-custom-component | sed -n 's/^Version: //p')
           if [ "$installed" != "$newest" ]; then
             echo "::error::pytest-homeassistant-custom-component $newest didn't install on this Python (got $installed): raise python-version above."
             exit 1
           fi
+          ha=$(python -c "from importlib.metadata import requires; print(next(r.split('==')[1] for r in requires('pytest-homeassistant-custom-component') if r.startswith('homeassistant==')))")
+          # Then everything else, at the library versions that Home Assistant ships with (-c), as in the pinned job.
+          pip install -c "https://raw.githubusercontent.com/home-assistant/core/$ha/homeassistant/package_constraints.txt" "pytest-homeassistant-custom-component==$installed" "pyserial-asyncio-fast>=0.11"
           pip show homeassistant | sed -n 's/^Version: /Tested on Home Assistant /p' >> "$GITHUB_STEP_SUMMARY"
       - run: pytest -q tests/ha
 

@@ -16,9 +16,9 @@ python3.13 -m venv .venv-driver
 .venv-driver/bin/ruff check .
 .venv-driver/bin/ruff format --check .
 
-# Home Assistant tests: Python 3.14, inside Home Assistant 2026.10.2
+# Home Assistant tests: Python 3.14, inside Home Assistant 2026.10.2 (-c: the library versions that release ships with)
 python3.14 -m venv .venv-ha
-.venv-ha/bin/pip install "pytest-homeassistant-custom-component==0.13.373" "pyserial-asyncio-fast>=0.11"
+.venv-ha/bin/pip install -c https://raw.githubusercontent.com/home-assistant/core/2026.10.2/homeassistant/package_constraints.txt "pytest-homeassistant-custom-component==0.13.373" "pyserial-asyncio-fast>=0.11"
 .venv-ha/bin/pytest tests/ha
 ```
 
